@@ -60,9 +60,22 @@ namespace PingTool
 
         // Webhook addresses (Slack, Discord, ntfy, Teams, or any URL that accepts a JSON POST) that receive each
         // alert besides the sound and the balloon. Edited in settings.json. A webhook address is a secret: anyone who
-        // has it can post to the channel, so it is never shown in a message or written to a log.
+        // has it can post to the channel, so it is never shown in a message or written to a log, and the file holds it encrypted
+        // for the Windows user (see SecretText). In memory: the plain addresses.
         public const int MaxWebhooks = 5;
+        [JsonIgnore]
         public List<string> Webhooks { get; set; } = new();
+
+        // "Webhooks" as the file holds it. Reading: encrypted or typed by hand, Normalize sorts them out. Writing: encrypted, and the ones
+        // this user cannot decrypt as they were (the file may be shared with the PC or the user that can).
+        [JsonPropertyName("Webhooks")]
+        public List<string> StoredWebhooks
+        {
+            get => Webhooks.Select(SecretText.Protect).Concat(lockedWebhooks).ToList();
+            set => Webhooks = value;
+        }
+
+        private List<string> lockedWebhooks = new();
         public string LogFolder { get; set; } = "";
 
         // A host is "degraded" when the last 10 pings show this much loss or this
@@ -235,10 +248,19 @@ namespace PingTool
             // Only http(s) addresses, no duplicates, at most MaxWebhooks. What is left out is said in the start-up message
             // (without echoing the address): a webhook that silently vanished would mean alerts nobody receives.
             var raw = (Webhooks ?? new List<string>()).Where(w => !string.IsNullOrWhiteSpace(w)).Select(w => w.Trim()).ToList();
-            var good = raw.Where(w => WebhookPayload.TryParseUrl(w, out _)).Distinct(StringComparer.Ordinal).Take(MaxWebhooks).ToList();
+            var readable = new List<string>();
+            lockedWebhooks = new List<string>();
+            foreach (string stored in raw)
+            {
+                if (SecretText.TryReveal(stored, out string plain)) readable.Add(plain);
+                else lockedWebhooks.Add(stored);
+            }
+            var good = readable.Where(w => WebhookPayload.TryParseUrl(w, out _)).Distinct(StringComparer.Ordinal).Take(MaxWebhooks).ToList();
             WebhooksIgnored = raw.Count - good.Count;
-            if (good.Count < raw.Count)
-                AddProblem(Loc.Count("st.webhooks", raw.Count - good.Count, MaxWebhooks));
+            if (good.Count < readable.Count)
+                AddProblem(Loc.Count("st.webhooks", readable.Count - good.Count, MaxWebhooks));
+            if (lockedWebhooks.Count > 0)
+                AddProblem(Loc.Count("st.weblocked", lockedWebhooks.Count));
             Webhooks = good;
             CrashLog.KnowSecrets(good);   // an exception text must never carry one of them into crash.log
             Maintenance = (Maintenance ?? new List<string>()).Where(w => !string.IsNullOrWhiteSpace(w)).Select(w => w.Trim()).ToList();
