@@ -116,13 +116,35 @@ jobs:
         run: |
           ver="$VER"
           sum=$(cut -d' ' -f1 "PingTool-$ver-win-x64.zip.sha256")
-          change=$(grep -F " $ver = " PingTool/PingTool.csproj \
-            | sed -E 's/^ *//; s/[;.]? *-?-?>? *$//; s/ *\(PIN[0-9.]+\)//' \
-            | head -1)
+          gh release list --limit 1000 --exclude-drafts --json tagName \
+            -q '.[].tagName' > released.txt
+          # Every entry of the version comment after the release before this
+          # one, the newest first (no release before: this version only).
+          python3 - "$ver" > changes.md <<'EOF'
+          import re, sys
+          num = lambda v: tuple(map(int, v.split(".")))
+          ver = num(sys.argv[1])
+          tags = re.findall(r"^v(\d+\.\d+\.\d+)$", open("released.txt").read(),
+                            re.M)
+          last = max((t for t in map(num, tags) if t < ver), default=None)
+          text = open("PingTool/PingTool.csproj", encoding="utf-8").read()
+          found = []
+          for v, change in re.findall(r"^ *(\d+\.\d+\.\d+) = (.*)$", text,
+                                      re.M):
+              if num(v) == ver or (last and last < num(v) < ver):
+                  change = re.sub(r"[;.]? *(-->)? *$", "", change)
+                  change = re.sub(r" *\(PIN[^();]*\)", "", change)
+                  change = re.sub(r"\(PIN[^();]*; *", "(", change)
+                  found.append((num(v), f"- **{v}**: {change}"))
+          if found:
+              since = ".".join(map(str, last)) if last else None
+              print(f"Changes since {since}:\n" if since else "Changes:\n")
+              print("\n".join(line for _, line in sorted(found, reverse=True)))
+          EOF
           runtime="https://dotnet.microsoft.com/en-us/download/dotnet/10.0"
           {
             echo "**PingTool $ver**"
-            [ -n "$change" ] && echo && echo "$change"
+            [ -s changes.md ] && echo && cat changes.md
             echo
             echo "Windows 10/11 (x64). Needs the" \
               "[.NET 10 Desktop Runtime]($runtime)." \
