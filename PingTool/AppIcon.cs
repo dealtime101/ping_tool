@@ -29,6 +29,40 @@ namespace PingTool
             return (Icon)SystemIcons.Application.Clone();
         }
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr handle);
+
+        // The icon of the notification area with the worst state of the targets in its corner: told by the shape as well as by the colour (a
+        // green disc, an orange triangle, a red square). Null = nothing is monitored: the plain icon. The caller disposes of it.
+        public static Icon LoadFor(HostState? worst, Size size)
+        {
+            var plain = Load(size);
+            if (worst is not { } state) return plain;
+            using (plain)
+            using (var picture = new Bitmap(size.Width, size.Height))
+            {
+                using (var g = Graphics.FromImage(picture))
+                {
+                    g.DrawIcon(plain, new Rectangle(Point.Empty, size));
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    float d = size.Width * 0.56f, x = size.Width - d - 0.5f, y = size.Height - d - 0.5f;
+                    using var edge = new Pen(Color.Black, Math.Max(1f, size.Width / 16f));
+                    using var shape = new System.Drawing.Drawing2D.GraphicsPath();
+                    if (state == HostState.Up) shape.AddEllipse(x, y, d, d);
+                    else if (state == HostState.Down) shape.AddRectangle(new RectangleF(x, y, d, d));
+                    else shape.AddPolygon(new[] { new PointF(x + d / 2, y), new PointF(x + d, y + d), new PointF(x, y + d) });
+                    using var fill = new SolidBrush(state switch { HostState.Up => Color.LimeGreen, HostState.Down => Color.Red, _ => Color.Orange });
+                    g.FillPath(fill, shape);
+                    g.DrawPath(edge, shape);
+                }
+
+                // An icon made from a handle does not own it: the copy does, and the handle is given back here.
+                IntPtr handle = picture.GetHicon();
+                try { using var borrowed = Icon.FromHandle(handle); return (Icon)borrowed.Clone(); }
+                finally { DestroyIcon(handle); }
+            }
+        }
+
         // A Debug line does not exist in a Release build, so the reason an icon is missing was never anywhere. Said to the trace (a listener
         // or a debugger shows it, in Release too) and to the crash log, the file that is attached to a bug report, where a repeat of the
         // same text (the window and the notification area both ask for the icon) is counted and not written twice.

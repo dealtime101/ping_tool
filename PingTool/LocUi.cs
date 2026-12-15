@@ -247,7 +247,13 @@ namespace PingTool
             ["ui.sc.notcreated"] = ("The task could not be created.\r\n\r\n{0}", "La tâche n'a pas pu être créée.\r\n\r\n{0}"),
 
             // ---- Save the report (what to hide)
-            ["ui.mask.title"] = ("PingTool - Save the report", "PingTool - Enregistrer le rapport"),
+            ["ui.tray.down.one"] = ("{0} target down", "{0} cible en panne"),
+            ["ui.tray.down.many"] = ("{0} targets down", "{0} cibles en panne"),
+            ["ui.tray.slow.one"] = ("{0} degraded", "{0} dégradée"),
+            ["ui.tray.slow.many"] = ("{0} degraded", "{0} dégradées"),
+            ["ui.tray.up.one"] = ("{0} target, up", "{0} cible, répond"),
+            ["ui.tray.up.many"] = ("{0} targets, all up", "{0} cibles, toutes répondent"),
+            ["ui.mask.title"] =("PingTool - Save the report", "PingTool - Enregistrer le rapport"),
             ["ui.mask.intro"] = ("Hide from the reader of this report (a provider, a forum, a colleague). The same pseudonym stands for the same target or address everywhere, so incidents and routes stay linked. Nothing ticked = the full report.",
                 "Cacher au lecteur de ce rapport (un fournisseur, un forum, un collègue). Le même pseudonyme désigne partout la même cible ou la même adresse, si bien que les incidents et les routes restent liés. Rien de coché = le rapport complet."),
             ["ui.mask.intro.an"] = ("What hiding does", "Ce que fait le masquage"),

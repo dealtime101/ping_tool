@@ -1530,6 +1530,35 @@ namespace PingTool
             lblDiagnosis.Text = Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()) ?? "";
             toolTip.SetToolTip(lblDiagnosis, lblDiagnosis.Text);   // the box is small: with the lines about a service, the whole text comes up here
             lblDiagnosis.ForeColor = UiColors.Themed(sessions.Any(s => s.Monitor.State != HostState.Up) ? UiColors.SmallTextRed : Color.Silver, highContrast);
+            RenderTrayIcon();
+        }
+
+        private HostState? trayState;   // what the icon of the notification area shows now (null = the plain icon)
+
+        // The worst state of the targets, on the icon and in its text: the window can stay hidden. Called after every ping, so the picture is
+        // only made again when the state changes.
+        private void RenderTrayIcon()
+        {
+            var seen = isRunning ? sessions.Where(s => s.Last is not null).Select(s => s.Monitor.State).ToList() : new List<HostState>();
+            HostState? worst = seen.Count == 0 ? null : seen.Max();
+            string text = TrayText(seen);
+            if (notifyIcon.Text != text) notifyIcon.Text = text;
+            if (worst == trayState) return;
+
+            var old = notifyIcon.Icon;
+            notifyIcon.Icon = AppIcon.LoadFor(worst, SystemInformation.SmallIconSize);
+            old?.Dispose();
+            trayState = worst;
+        }
+
+        internal static string TrayText(IReadOnlyCollection<HostState> seen)
+        {
+            if (seen.Count == 0) return "PingTool";
+            int down = seen.Count(s => s == HostState.Down), slow = seen.Count(s => s == HostState.Degraded);
+            var parts = new List<string>();
+            if (down > 0) parts.Add(Loc.Count("ui.tray.down", down));
+            if (slow > 0) parts.Add(Loc.Count("ui.tray.slow", slow));
+            return "PingTool - " + (parts.Count == 0 ? Loc.Count("ui.tray.up", seen.Count) : string.Join(", ", parts));
         }
 
         // Big value, stats and graph all follow the host selected in the list.
