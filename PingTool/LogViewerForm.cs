@@ -142,7 +142,7 @@ namespace PingTool
                 replay.Incidents.Summary(replay.To), replay.Incidents.Incidents.ToList(),
                 FromLogFile: true, PeriodEnd: replay.To, NetworkEvents: replay.Notes);
 
-            if (ReportMaskingForm.Ask(this, data) is not { } masking) return;
+            if (ReportMaskingForm.Ask(this, ref data) is not { } masking) return;
             var masked = ReportAnonymizer.Mask(data, masking);
 
             using var dialog = new SaveFileDialog

@@ -19,7 +19,7 @@ namespace PingTool
             AutoScaleMode = AutoScaleMode.Dpi;
 
             Text = Loc.T("ui.sc.title");
-            ClientSize = new Size(420, 432);
+            ClientSize = new Size(420, 448);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -69,11 +69,11 @@ namespace PingTool
             Controls.Add(new Label
             {
                 Text = Loc.T("ui.sc.help"),
-                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 316), Size = new Size(396, 76), AccessibleName = Loc.T("ui.sc.help.an"),
+                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 316), Size = new Size(396, 92), AccessibleName = Loc.T("ui.sc.help.an"),
             });
 
-            var create = new Button { Text = Loc.T("ui.sc.create"), Location = new Point(230, 396), Size = new Size(84, 28) };
-            var cancel = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.Cancel, Location = new Point(324, 396), Size = new Size(84, 28) };
+            var create = new Button { Text = Loc.T("ui.sc.create"), Location = new Point(230, 412), Size = new Size(84, 28) };
+            var cancel = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.Cancel, Location = new Point(324, 412), Size = new Size(84, 28) };
             AcceptButton = create;
             CancelButton = cancel;
             Controls.Add(create);

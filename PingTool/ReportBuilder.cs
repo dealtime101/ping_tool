@@ -33,7 +33,12 @@ namespace PingTool
         // "MOS below" limit the run had (0 = none).
         double DegradedMos = 0,
         // What the sender hid (see ReportAnonymizer), said in the report so that "target-1" is not taken for a name that was typed.
-        string? MaskedNote = null);
+        string? MaskedNote = null,
+        // The likely side of each incident, in their order (see FaultSides); null = worked out by the report. ReportAnonymizer fills it, as it
+        // cannot be worked out once the addresses are hidden.
+        IReadOnlyList<FaultSide>? Sides = null,
+        // Made for a provider: only the outages that point beyond the router are listed, with their routes.
+        bool ProviderView = false);
 
     // A self-contained diagnostic report: ONE html file, no script, no external resource, graphs
     // drawn as inline SVG. Meant to be sent to an ISP or an IT team who do not have PingTool.
@@ -220,10 +225,18 @@ namespace PingTool
             // taken for the incidents the program showed at the time (other limits, another version of the detection may have been in use).
             if (d.FromLogFile)
                 h.AppendLine($"<p><small>{L("rp.incidents.log")}</small></p>");
-            if (d.Incidents.Count > 0)
+            var sides = d.Sides ?? FaultSides.For(d);
+            var listed = d.Incidents.Zip(sides).ToList();
+            if (d.ProviderView)
             {
-                h.AppendLine("<table>" + Th("rp.target", "rp.in.type", "rp.in.start", "rp.in.end", "rp.in.duration", "rp.in.failed", "rp.in.cause", "rp.in.times"));
-                foreach (var i in d.Incidents)
+                listed = listed.Where(x => x.Second == FaultSide.Provider && !x.First.Planned).ToList();
+                h.AppendLine($"<p class=\"box\">{L("rp.provider", listed.Count, d.Incidents.Count)}</p>");
+            }
+
+            if (listed.Count > 0)
+            {
+                h.AppendLine("<table>" + Th("rp.target", "rp.in.type", "rp.in.start", "rp.in.end", "rp.in.duration", "rp.in.failed", "rp.in.cause", "rp.side", "rp.in.times"));
+                foreach (var (i, side) in listed)
                 {
                     bool outage = i.Kind == IncidentKind.Outage;
                     // No average = not one reply in the window of the monitor: said, not "average - ms".
@@ -232,14 +245,16 @@ namespace PingTool
                         : Loc.T("rp.in.slow", Availability.FormatLoss(i.LossPercent, c), N(i.AvgMs));
                     h.AppendLine(c, $"<tr><td>{WhoHost(i.Host)}</td><td>{L(outage ? "ui.in.outage" : "ui.in.slowdown")}</td><td>{E(T(i.Start))}</td>"
                         + $"<td>{(i.End is null ? L("ui.in.ongoing") : E(T(i.End.Value)))}</td><td>{E(IncidentLog.FormatDuration(i.Duration(end)))}</td>"
-                        + $"<td class=\"n\">{(outage ? i.FailedPings.ToString(c) : "-")}</td><td>{E(detail + (i.Planned ? Loc.T("rp.in.planned") : ""))}</td><td class=\"n\">{i.Occurrence.ToString(c)}</td></tr>");
+                        + $"<td class=\"n\">{(outage ? i.FailedPings.ToString(c) : "-")}</td><td>{E(detail + (i.Planned ? Loc.T("rp.in.planned") : ""))}</td><td>{(side == FaultSide.None ? "-" : L("rp.side." + side.ToString().ToLowerInvariant()))}</td><td class=\"n\">{i.Occurrence.ToString(c)}</td></tr>");
                 }
 
                 h.AppendLine("</table>");
                 h.AppendLine("<p><small>" + E(IncidentLog.DatingNote) + " " + L("rp.in.count") + "</small></p>");
+                if (sides.Any(x => x != FaultSide.None))
+                    h.AppendLine($"<p><small>{L("rp.side.note")}{(d.FromLogFile ? " " + L("rp.side.note.log") : "")}</small></p>");
 
                 // The route to the target when each outage began, hop by hop, with what changed.
-                foreach (var i in d.Incidents.Where(x => x.Path is not null))
+                foreach (var i in listed.Select(x => x.First).Where(x => x.Path is not null))
                     h.AppendLine(c, $"<h3>{H("rp.path", WhoHost(i.Host), E(T(i.Start)))}</h3><pre>{E(i.PathText())}</pre>");
             }
 

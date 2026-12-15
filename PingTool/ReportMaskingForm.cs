@@ -3,7 +3,7 @@ namespace PingTool
     // Asked before a report is saved: what to hide from whoever will read it. Nothing ticked = the report as it always was.
     internal sealed class ReportMaskingForm : Form
     {
-        private readonly CheckBox targets, ips, cards, computer;
+        private readonly CheckBox targets, ips, cards, computer, provider;
         private readonly ReportData data;
         private readonly List<string> previews = new();
 
@@ -17,7 +17,7 @@ namespace PingTool
             AutoScaleMode = AutoScaleMode.Dpi;
 
             Text = Loc.T("ui.mask.title");
-            ClientSize = new Size(420, 268);
+            ClientSize = new Size(420, 304);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -35,15 +35,16 @@ namespace PingTool
             ips = Box(Loc.T("ui.mask.ips"), 110);
             cards = Box(Loc.T("ui.mask.cards"), 138);
             computer = Box(Loc.T("ui.mask.computer"), 166);
+            provider = Box(Loc.T("ui.mask.provider"), 202);   // apart: it does not hide a name, it chooses the incidents that are listed
 
             Controls.Add(new Label
             {
                 Text = Loc.T("ui.mask.key"),
-                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 194), Size = new Size(396, 34), AccessibleName = Loc.T("ui.mask.key.an"),
+                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 230), Size = new Size(396, 34), AccessibleName = Loc.T("ui.mask.key.an"),
             });
 
-            var ok = new Button { Text = Loc.T("ui.mask.save"), DialogResult = DialogResult.OK, Location = new Point(230, 230), Size = new Size(84, 28) };
-            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(324, 230), Size = new Size(84, 28) };
+            var ok = new Button { Text = Loc.T("ui.mask.save"), DialogResult = DialogResult.OK, Location = new Point(230, 266), Size = new Size(84, 28) };
+            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(324, 266), Size = new Size(84, 28) };
             AcceptButton = ok;
             CancelButton = cancel;
             Controls.Add(ok);
@@ -51,7 +52,7 @@ namespace PingTool
             ok.Click += (_, _) => Result = Current();
 
             // What the reader will get, before anything is saved: the report with the boxes as they are now, in the browser.
-            var preview = new Button { Text = Loc.T("ui.mask.preview"), Location = new Point(12, 230), Size = new Size(110, 28), AccessibleName = Loc.T("ui.mask.preview.an") };
+            var preview = new Button { Text = Loc.T("ui.mask.preview"), Location = new Point(12, 266), Size = new Size(110, 28), AccessibleName = Loc.T("ui.mask.preview.an") };
             preview.Click += (_, _) => ShowPreview();
             Controls.Add(preview);
 
@@ -73,7 +74,7 @@ namespace PingTool
             string path = Path.Combine(Path.GetTempPath(), "pingtool-preview-" + Guid.NewGuid().ToString("N") + ".html");
             try
             {
-                File.WriteAllText(path, ReportBuilder.Build(ReportAnonymizer.Mask(data, Current()).Data), new System.Text.UTF8Encoding(false));
+                File.WriteAllText(path, ReportBuilder.Build(ReportAnonymizer.Mask(data with { ProviderView = provider.Checked }, Current()).Data), new System.Text.UTF8Encoding(false));
                 previews.Add(path);
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
             }
@@ -91,11 +92,13 @@ namespace PingTool
             return box;
         }
 
-        // What to hide, or null when the person gives up saving.
-        public static ReportMasking? Ask(IWin32Window owner, ReportData data)
+        // What to hide, or null when the person gives up saving. `data` comes back marked as the report for a provider when that was ticked.
+        public static ReportMasking? Ask(IWin32Window owner, ref ReportData data)
         {
             using var dialog = new ReportMaskingForm(data);
-            return dialog.ShowDialog(owner) == DialogResult.OK ? dialog.Result : null;
+            if (dialog.ShowDialog(owner) != DialogResult.OK) return null;
+            data = data with { ProviderView = dialog.provider.Checked };
+            return dialog.Result;
         }
 
         // The pseudonyms and what they stand for, for the sender: one line each.

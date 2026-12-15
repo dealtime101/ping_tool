@@ -579,8 +579,9 @@
          1.21.501 = in the compact window the figures under the big result are centred (asked for);
          1.21.502 = the webhook addresses are written encrypted for the Windows user (DPAPI) in settings.json; one typed by hand is still read, and encrypted on the next save (PIN472.243);
          1.21.503 = the incidents, the diagnosis, the routes, the changes of the network, the HTML reports and the last line of a run without a window follow the language of Windows too; hiding the names works in both languages, and no longer leaves the name of a Wi-Fi network whose signal is weak (PIN472.320, .327);
-         1.21.504 = a run without a window can send its summary and the name of its report to the webhooks when it ends (send-summary option, a box in "Schedule a measurement") (PIN472.2) -->
-    <Version>1.21.504</Version>
+         1.21.504 = a run without a window can send its summary and the name of its report to the webhooks when it ends (send-summary option, a box in "Schedule a measurement") (PIN472.2);
+         1.21.505 = each outage of a report has its likely side (beyond the router, local network, that target), and a report can be made for a provider: only the outages beyond the router (PIN472.3); the help of "Schedule a measurement" is no longer cut in French -->
+    <Version>1.21.505</Version>
   </PropertyGroup>
 
   <ItemGroup>

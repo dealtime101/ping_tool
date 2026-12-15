@@ -68,6 +68,7 @@ namespace PingTool
             var key = new List<string>();
             if (!masking.Any) return new MaskedReport(d, key, text => text, text => text);
 
+            d = d with { Sides = d.Sides ?? FaultSides.For(d) };   // needs the real addresses
             var s = new Scrubber(d, masking, key);
             var hosts = d.Hosts.Select(x => x with
             {
