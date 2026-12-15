@@ -99,7 +99,8 @@ namespace PingTool
         // A record that is not well formed carries what is wrong with it (Problem, null otherwise): text after the closing quote of a field
         // ("abc"def), or a quoted field still open when the file ends (the file was cut short, by a crash for one). Such a record is
         // refused by the reader instead of being taken for a ping whose last field happens to look right.
-        private static IEnumerable<(List<string> Fields, int Line, string? Problem)> Rows(string text)
+        // separator: a log has commas; a list of targets may have semicolons or tabs (see TargetList).
+        internal static IEnumerable<(List<string> Fields, int Line, string? Problem)> Rows(string text, char separator = ',')
         {
             var row = new List<string>();
             var field = new StringBuilder();
@@ -129,7 +130,7 @@ namespace PingTool
                     }
                 }
                 else if (c == '"' && field.Length == 0 && !wasQuoted) { quoted = true; wasQuoted = true; }
-                else if (c == ',') EndField();
+                else if (c == separator) EndField();
                 else if (c == '\r') { if (i + 1 < text.Length && text[i + 1] == '\n') i++; EndRow(); line++; rowStart = line; }
                 else if (c == '\n') { EndRow(); line++; rowStart = line; }
                 else

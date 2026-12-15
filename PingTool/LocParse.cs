@@ -79,7 +79,12 @@ namespace PingTool
             ["pr.described.left.many"] = ("{0} profiles in settings.json were left out: {1}{2}.", "{0} profils de settings.json ont été écartés : {1}{2}."),
 
             // ---- a profiles file that is imported
-            ["px.large"] = ("That file is too large to be a list of profiles.", "Ce fichier est trop gros pour être une liste de profils."),
+            ["tl.line"] = ("line {0}, \"{1}\": {2}", "ligne {0}, « {1} » : {2}"),
+            ["tl.quote"] = ("a quote is misplaced or not closed.", "un guillemet est mal placé ou n'est pas fermé."),
+            ["tl.number"] = ("a limit is not a whole number.", "une limite n'est pas un nombre entier."),
+            ["tl.twice"] = ("this target is already in the list.", "cette cible est déjà dans la liste."),
+            ["tl.many"] = ("a profile holds {0} targets at most.", "un profil contient {0} cibles au plus."),
+            ["px.large"] =("That file is too large to be a list of profiles.", "Ce fichier est trop gros pour être une liste de profils."),
             ["px.twice"] = ("This file has \"{0}\" more than once: it is not clear which one counts. Keep one.", "Ce fichier a « {0} » plus d'une fois : on ne sait pas lequel compte. N'en gardez qu'un."),
             ["px.notformat"] = ("This file is not a PingTool profiles file.", "Ce fichier n'est pas un fichier de profils PingTool."),
             ["px.version.bad"] = ("This file has a version number that PingTool cannot read.", "Ce fichier a un numéro de version que PingTool ne sait pas lire."),

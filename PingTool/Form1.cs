@@ -562,22 +562,9 @@ namespace PingTool
                 && MessageBox.Show(Loc.T("ui.msg.replaceprofile", name), "PingTool", MessageBoxButtons.YesNo) != DialogResult.Yes)
                 return;
 
-            var profile = new Profile
-            {
-                Name = name,
-                Hosts = hosts,
-                IntervalMs = (int)numInterval.Value,
-                TimeoutMs = (int)numTimeout.Value,
-                PacketSize = (int)numSize.Value,
-                Alert = chkAlert.Checked,
-                DegradedLatencyMs = (int)numSlow.Value,
-                DegradedLossPercent = (int)numLoss.Value,
-                DegradedMos = (double)numMos.Value,
-                DownAfter = (int)numDownAfter.Value,
-                // The names and own limits of this profile's hosts go with it.
-                TargetOptions = hosts.Where(settings.TargetOptions.ContainsKey)
-                    .ToDictionary(h => h, h => settings.TargetOptions[h], TargetKey.Comparer),
-            };
+            // The names and own limits of this profile's hosts go with it.
+            var profile = ProfileFromWindow(name, hosts, hosts.Where(settings.TargetOptions.ContainsKey)
+                .ToDictionary(h => h, h => settings.TargetOptions[h], TargetKey.Comparer));
 
             if (!ProfileBook.Upsert(settings.Profiles, profile))
             {
@@ -590,6 +577,22 @@ namespace PingTool
             cboProfile.Text = name;
             SaveSettings();
         }
+
+        // These targets, with the probing settings the window shows now.
+        private Profile ProfileFromWindow(string name, List<string> hosts, Dictionary<string, TargetOptions> options) => new()
+        {
+            Name = name,
+            Hosts = hosts,
+            IntervalMs = (int)numInterval.Value,
+            TimeoutMs = (int)numTimeout.Value,
+            PacketSize = (int)numSize.Value,
+            Alert = chkAlert.Checked,
+            DegradedLatencyMs = (int)numSlow.Value,
+            DegradedLossPercent = (int)numLoss.Value,
+            DegradedMos = (double)numMos.Value,
+            DownAfter = (int)numDownAfter.Value,
+            TargetOptions = options,
+        };
 
         private void btnDeleteProfile_Click(object? sender, EventArgs e)
         {
@@ -660,7 +663,7 @@ namespace PingTool
                     return;
                 }
 
-                text = File.ReadAllText(dialog.FileName);
+                text = TargetList.IsListFile(dialog.FileName) ? TargetList.ReadText(dialog.FileName) : File.ReadAllText(dialog.FileName);
             }
             catch (IOException ex)
             {
@@ -670,6 +673,12 @@ namespace PingTool
             catch (UnauthorizedAccessException ex)
             {
                 MessageBox.Show(Loc.T("ui.msg.readfail", ex.Message), "PingTool");
+                return;
+            }
+
+            if (TargetList.IsListFile(dialog.FileName))
+            {
+                ImportTargetList(TargetList.Parse(text), TargetList.ProfileName(dialog.FileName));
                 return;
             }
 
@@ -694,6 +703,34 @@ namespace PingTool
             if (notFitting > 0)
                 MessageBox.Show(Loc.Count("ui.msg.notfit", notFitting, ProfileBook.MaxProfiles), "PingTool");
         }
+
+        // A list of targets becomes a profile, once the person has seen what was read and which lines were left out, with the reason.
+        private void ImportTargetList(TargetList.Result list, string name)
+        {
+            string rejected = list.Rejected.Count == 0 ? "" : Loc.T("ui.msg.list.rejected", list.Rejected.Count, FirstLines(list.Rejected, 8));
+            if (list.Hosts.Count == 0)
+            {
+                MessageBox.Show(Loc.T("ui.msg.list.none") + rejected, "PingTool");
+                return;
+            }
+
+            bool replaces = ProfileBook.Find(settings.Profiles, name) is not null;
+            var shown = list.Hosts.Select(h => list.Options.GetValueOrDefault(h)?.Label is { } label ? label + " (" + h + ")" : h).ToList();
+            string question = Loc.T("ui.msg.list", list.Hosts.Count, name, FirstLines(shown, 8)) + rejected + (replaces ? Loc.T("ui.msg.replaced", name) : "");
+            if (MessageBox.Show(question, "PingTool", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+
+            if (!ProfileBook.Upsert(settings.Profiles, ProfileFromWindow(name, list.Hosts, list.Options)))
+            {
+                MessageBox.Show(Loc.T("ui.msg.maxprofiles", ProfileBook.MaxProfiles), "PingTool");
+                return;
+            }
+
+            RefreshProfileList();
+            SaveSettings();
+        }
+
+        private static string FirstLines(List<string> lines, int max) =>
+            string.Join("\n", lines.Take(max)) + (lines.Count > max ? "\n" + Loc.T("ui.msg.list.more", lines.Count - max) : "");
 
         // Targets = default gateway, DNS servers and Internet references (see DiagnosticTargets); every other setting stays as it is.
         private void ApplyDiagnosis()

@@ -581,8 +581,9 @@
          1.21.503 = the incidents, the diagnosis, the routes, the changes of the network, the HTML reports and the last line of a run without a window follow the language of Windows too; hiding the names works in both languages, and no longer leaves the name of a Wi-Fi network whose signal is weak (PIN472.320, .327);
          1.21.504 = a run without a window can send its summary and the name of its report to the webhooks when it ends (send-summary option, a box in "Schedule a measurement") (PIN472.2);
          1.21.505 = each outage of a report has its likely side (beyond the router, local network, that target), and a report can be made for a provider: only the outages beyond the router (PIN472.3); the help of "Schedule a measurement" is no longer cut in French;
-         1.21.506 = the icon of the notification area shows the worst state of the targets, by shape and colour, and says how many are down when hovered (PIN472.5) -->
-    <Version>1.21.506</Version>
+         1.21.506 = the icon of the notification area shows the worst state of the targets, by shape and colour, and says how many are down when hovered (PIN472.5);
+         1.21.507 = "Import profiles" also reads a list of targets (CSV or text: address, name, limits, service) and says which lines were left out and why (PIN472.8) -->
+    <Version>1.21.507</Version>
   </PropertyGroup>
 
   <ItemGroup>
