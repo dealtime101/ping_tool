@@ -11,13 +11,15 @@ namespace PingTool
         private readonly CheckBox[] days = new CheckBox[7];
         private static string NoProfile => Loc.T("ui.sc.noprofile");
 
-        public ScheduleForm(IReadOnlyList<string> profileNames, string defaultFolder)
+        private readonly CheckBox send;
+
+        public ScheduleForm(IReadOnlyList<string> profileNames, string defaultFolder, bool hasWebhooks)
         {
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
 
             Text = Loc.T("ui.sc.title");
-            ClientSize = new Size(420, 404);
+            ClientSize = new Size(420, 432);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -59,14 +61,19 @@ namespace PingTool
             folder = new TextBox { Location = new Point(12, 254), Size = new Size(396, 23), Text = defaultFolder, AccessibleName = Loc.T("ui.sc.folder.an") };
             Controls.Add(folder);
 
+            // Off unless asked for: it sends something out of the PC. Without a webhook there is nowhere to send it.
+            string sendText = Loc.T(hasWebhooks ? "ui.sc.send" : "ui.sc.send.none");
+            send = new CheckBox { Text = sendText, ForeColor = Color.White, AutoSize = true, Enabled = hasWebhooks, Location = new Point(12, 286), AccessibleName = sendText };
+            Controls.Add(send);
+
             Controls.Add(new Label
             {
                 Text = Loc.T("ui.sc.help"),
-                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 288), Size = new Size(396, 76), AccessibleName = Loc.T("ui.sc.help.an"),
+                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 316), Size = new Size(396, 76), AccessibleName = Loc.T("ui.sc.help.an"),
             });
 
-            var create = new Button { Text = Loc.T("ui.sc.create"), Location = new Point(230, 368), Size = new Size(84, 28) };
-            var cancel = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.Cancel, Location = new Point(324, 368), Size = new Size(84, 28) };
+            var create = new Button { Text = Loc.T("ui.sc.create"), Location = new Point(230, 396), Size = new Size(84, 28) };
+            var cancel = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.Cancel, Location = new Point(324, 396), Size = new Size(84, 28) };
             AcceptButton = create;
             CancelButton = cancel;
             Controls.Add(create);
@@ -85,7 +92,7 @@ namespace PingTool
 
             string report = Path.Combine(dir, "pingtool-{date}.html");
             string command = ScheduledMeasure.BuildCommand(Application.ExecutablePath, TimeSpan.FromHours((double)hours.Value), report,
-                profile.SelectedIndex > 0 ? (string)profile.SelectedItem! : null);
+                profile.SelectedIndex > 0 ? (string)profile.SelectedItem! : null, send.Checked);
             var chosen = Enumerable.Range(0, 7).Where(d => days[d].Checked).Select(d => (DayOfWeek)d).ToList();
             var args = ScheduledMeasure.CreateArguments(name.Text, command, time.Value.TimeOfDay, chosen, out string error);
             if (args is null) { MessageBox.Show(this, error, "PingTool"); return; }

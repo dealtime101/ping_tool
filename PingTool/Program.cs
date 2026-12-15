@@ -165,6 +165,8 @@ namespace PingTool
                 using var webhooks = settings.Webhooks.Count == 0 ? null
                     : new WebhookSender(settings.Webhooks.Select(w => WebhookPayload.TryParseUrl(w, out var url) ? url : null).OfType<Uri>(), AppVersion.Number);
                 if (webhooks is not null) webhooks.Failed += (label, reason) => Console.Error.WriteLine($"Alert not delivered to the webhook {label}: {reason}");
+                // Said, not refused: the measures of the night and their report are worth having without the message.
+                if (o.SendSummary && (webhooks is null || webhooks.Count == 0)) Console.Error.WriteLine("--send-summary: no webhook is set in " + Settings.DefaultPath + ", so no summary will be sent.");
 
                 // Before anything is probed: a night of measures must not end without a report because the path was never writable.
                 string? reportPath = null;
@@ -226,6 +228,9 @@ namespace PingTool
                 }
                 Console.WriteLine(result.Summary + HeadlessRunner.ReportNote(reportPath, reportFailed));
                 if (pseudonyms.Count > 0) Console.Error.WriteLine("What the pseudonyms of the report stand for (keep this: it is not in the report):\r\n" + string.Join("\r\n", pseudonyms));
+                if (o.SendSummary && webhooks is not null)   // waited for: the process ends right after
+                    foreach (var sent in webhooks.SendNowAsync(HeadlessRunner.SummaryEvent(result, reportPath, reportFailed)).GetAwaiter().GetResult().Where(r => !r.Ok))
+                        Console.Error.WriteLine($"Summary not delivered to the webhook {sent.Label}: {sent.Detail}");
                 return reportFailed ? HeadlessRunner.ErrorCode : result.ExitCode;
             }
             catch (ArgumentException ex)

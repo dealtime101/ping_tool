@@ -26,13 +26,14 @@ namespace PingTool
             return error.Length == 0;
         }
 
-        // The command the task runs: PingTool.exe --headless --duration 8h --report "<file>" [--profile "<name>"]
-        public static string BuildCommand(string exePath, TimeSpan duration, string reportPath, string? profile)
+        // The command the task runs: PingTool.exe --headless --duration 8h --report "<file>" [--profile "<name>"] [--send-summary]
+        public static string BuildCommand(string exePath, TimeSpan duration, string reportPath, string? profile, bool sendSummary = false)
         {
             string Q(string s) => "\"" + s.Replace("\"", "", StringComparison.Ordinal) + "\"";
             var sb = new StringBuilder(Q(exePath));
             sb.Append(" --headless --duration ").Append(FormatDuration(duration)).Append(" --report ").Append(Q(reportPath));
             if (!string.IsNullOrEmpty(profile)) sb.Append(" --profile ").Append(Q(profile));
+            if (sendSummary) sb.Append(" --send-summary");
             return sb.ToString();
         }
 

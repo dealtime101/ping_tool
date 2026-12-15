@@ -72,6 +72,10 @@ namespace PingTool
         public static string ReportNote(string? reportPath, bool lastWriteFailed) =>
             reportPath is null ? "" : Loc.T(lastWriteFailed ? "hl.report.fail" : "hl.report", reportPath);
 
+        // What --send-summary tells the webhooks. Only the NAME of the report file leaves the PC, not its folder: a path often holds the user's name.
+        internal static WebhookEvent SummaryEvent(HeadlessResult result, string? reportPath, bool lastWriteFailed) =>
+            new("PingTool", HostChange.Notice, "PingTool: " + result.Summary + ReportNote(Path.GetFileName(reportPath), lastWriteFailed), null, DateTimeOffset.Now);
+
         public delegate Task<ProbeOutcome> ProbeFunc(ProbeTarget target, int timeoutMs, CancellationToken token);
 
         // addresses: what to probe. Limits, interval, timeout and names come from `settings`. probe: the probe itself (injected: tests do not

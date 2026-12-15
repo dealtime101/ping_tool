@@ -7,7 +7,8 @@ namespace PingTool
     // Hosts and --interval are for THIS launch only: they win over the saved settings, which stay as
     // they were (a shortcut must not overwrite the list the user built in the window).
     internal sealed record StartupOptions(IReadOnlyList<string> Hosts, bool Start, bool Minimized, int? IntervalMs, bool TestWebhooks = false, bool Diagnose = false,
-        bool Headless = false, TimeSpan? Duration = null, string? ReportPath = null, ReportMasking? Hide = null, string? ProfileName = null, bool WifiCheck = false)
+        bool Headless = false, TimeSpan? Duration = null, string? ReportPath = null, ReportMasking? Hide = null, string? ProfileName = null, bool WifiCheck = false,
+        bool SendSummary = false)
     {
         public static readonly TimeSpan MinDuration = TimeSpan.FromSeconds(5);
         public static readonly TimeSpan MaxDuration = TimeSpan.FromDays(30);
@@ -45,6 +46,7 @@ namespace PingTool
             "  --profile <name>   with --headless: probe the targets and use the settings of that saved profile (the targets given here still win)\r\n" +
             "                     {date} in the --report file name becomes the start time (yyyyMMdd-HHmm): one report per run of a scheduled task\r\n" +
             "  --hide <what>      with --report: hide from the reader of the report targets, ips, cards, computer (a comma list, or all); the key goes to the error output\r\n" +
+            "  --send-summary     with --headless: at the end, send the summary and the name of the report file to the webhooks of settings.json (not the report itself)\r\n" +
             "  --diagnose         monitor the default gateway, the DNS servers and a few Internet references (to see where a fault is)\r\n" +
             "  --test-webhooks    send a test alert to the webhooks of settings.json, show the result and exit\r\n" +
             "  --wifi-check       show what PingTool reads of the Wi-Fi connection (network, access point, signal) and exit, to compare with netsh wlan show interfaces\r\n" +
@@ -58,7 +60,7 @@ namespace PingTool
             options = None;
             message = "";
             var hosts = new List<string>();
-            bool start = false, minimized = false, testWebhooks = false, diagnose = false, headless = false, wifiCheck = false;
+            bool start = false, minimized = false, testWebhooks = false, diagnose = false, headless = false, wifiCheck = false, sendSummary = false;
             int? interval = null;
             TimeSpan? duration = null;
             string? reportPath = null;
@@ -79,7 +81,7 @@ namespace PingTool
 
                 // A switch takes no value, and "--start=false" is REFUSED (not read as "off"): accepted, it would be easy to take for
                 // "off" what the program reads as written, that is ON. A switch is on when written, off when left out.
-                if (inline is not null && name.ToLowerInvariant() is "--start" or "--minimized" or "--test-webhooks" or "--wifi-check" or "--diagnose" or "--headless" or "--help")
+                if (inline is not null && name.ToLowerInvariant() is "--start" or "--minimized" or "--test-webhooks" or "--wifi-check" or "--diagnose" or "--headless" or "--send-summary" or "--help")
                 {
                     message = $"{name} takes no value: write it to switch it on, leave it out to switch it off.";
                     return false;
@@ -93,6 +95,7 @@ namespace PingTool
                     case "--wifi-check": wifiCheck = true; break;
                     case "--diagnose": diagnose = true; break;
                     case "--headless": headless = true; break;
+                    case "--send-summary": sendSummary = true; break;
                     case "--duration":
                         if (!TryParseDuration(inline ?? (i + 1 < args.Count ? args[++i] : null), out var d))
                         {
@@ -209,7 +212,13 @@ namespace PingTool
                 return false;
             }
 
-            options = new StartupOptions(hosts, start, minimized, interval, testWebhooks, diagnose, headless, duration, reportPath, hide, profileName, wifiCheck);
+            if (sendSummary && !headless)
+            {
+                message = "--send-summary only works with --headless.";
+                return false;
+            }
+
+            options = new StartupOptions(hosts, start, minimized, interval, testWebhooks, diagnose, headless, duration, reportPath, hide, profileName, wifiCheck, sendSummary);
             return true;
         }
     }

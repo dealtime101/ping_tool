@@ -1384,7 +1384,7 @@ namespace PingTool
         {
             SaveSettings();
             string folderDefault = settings.LogFolder.Length > 0 ? Path.Combine(settings.LogFolder, "reports") : Path.Combine(AutoLog.DefaultFolder, "reports");
-            using var dialog = new ScheduleForm(settings.Profiles.Select(p => p.Name).ToList(), folderDefault);
+            using var dialog = new ScheduleForm(settings.Profiles.Select(p => p.Name).ToList(), folderDefault, settings.Webhooks.Count > 0);
             dialog.ShowDialog(this);
         }
 
