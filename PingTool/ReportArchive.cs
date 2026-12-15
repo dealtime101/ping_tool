@@ -61,26 +61,21 @@ namespace PingTool
             var c = CultureInfo.InvariantCulture;
             var t = new StringBuilder();
             t.Append("PingTool ").Append(d.Version).Append("\r\n");
-            t.Append("Period: ").Append(d.RunStart.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c)).Append(" to ")
-                .Append((d.PeriodEnd ?? d.GeneratedAt).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c)).Append("\r\n\r\n");
+            t.Append(Loc.T("ra.period", d.RunStart.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c),
+                (d.PeriodEnd ?? d.GeneratedAt).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c))).Append("\r\n\r\n");
 
-            if (d.FromLogFile)
-                t.Append("Probe settings: not recorded (this report was rebuilt from log files).\r\n");
-            else
-                t.Append(c, $"Probe settings: one echo request every {d.IntervalMs} ms, timeout {d.TimeoutMs} ms, {d.PacketSize} bytes.\r\n");
-
-            t.Append(c, $"Degraded when (last {HostMonitor.WindowSize} pings): loss at least {d.DegradedLossPercent} % or average latency at least {d.DegradedLatencyMs} ms")
-                .Append(d.DegradedMos > 0 ? $" or voice quality (MOS) below {d.DegradedMos.ToString("0.0", c)}" : "").Append(".\r\n");
-            t.Append(c, $"Down when: {d.DownAfter} failed pings in a row.\r\n");
-            if (d.FromLogFile) t.Append("(The limits above are the defaults: a log does not record them.)\r\n");
+            t.Append(d.FromLogFile ? Loc.T("ra.settings.log") : Loc.T("ra.settings", d.IntervalMs, d.TimeoutMs, d.PacketSize)).Append("\r\n");
+            t.Append(Loc.T("ra.degraded", HostMonitor.WindowSize, d.DegradedLossPercent, d.DegradedLatencyMs,
+                d.DegradedMos > 0 ? Loc.T("rp.degraded.mos", d.DegradedMos.ToString("0.0", c)) : "")).Append("\r\n");
+            t.Append(Loc.T("ra.down", d.DownAfter)).Append("\r\n");
+            if (d.FromLogFile) t.Append(Loc.T("ra.defaults")).Append("\r\n");
             if (d.MaskedNote is not null) t.Append("\r\n").Append(d.MaskedNote).Append("\r\n");
 
-            t.Append("\r\nTargets:\r\n");
+            t.Append("\r\n").Append(Loc.T("ra.targets")).Append("\r\n");
             foreach (var x in d.Hosts)
-                t.Append("  ").Append(x.Address).Append(": ").Append(x.Limits ?? (d.FromLogFile ? "limits not recorded" : "global limits")).Append("\r\n");
+                t.Append("  ").Append(Loc.T("ra.target", x.Address, x.Limits ?? Loc.T(d.FromLogFile ? "ra.limits.log" : "lm.global"))).Append("\r\n");
 
-            t.Append("\r\nFiles: ").Append(ReportName).Append(" (the report), ").Append(MeasuresName).Append(" (every ping: time, target, status, round trip in ms, detail), ")
-                .Append(SettingsName).Append(" (this file). Nothing else of the sender's settings is included.\r\n");
+            t.Append("\r\n").Append(Loc.T("ra.files", ReportName, MeasuresName, SettingsName)).Append("\r\n");
             return t.ToString();
         }
     }

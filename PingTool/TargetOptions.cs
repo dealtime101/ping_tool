@@ -69,10 +69,10 @@ namespace PingTool
         public static string DescribeLimits(TargetOptions? o)
         {
             var parts = new List<string>();
-            if (o?.SlowMs is int s) parts.Add($"slow above {s} ms");
-            if (o?.LossPercent is int l) parts.Add($"loss at least {l} %");
-            if (o?.DownAfter is int d) parts.Add($"down after {d} failed ping{(d == 1 ? "" : "s")} in a row");   // the unit, as the report row "Down when" says it
-            return parts.Count == 0 ? "global limits" : string.Join(", ", parts);
+            if (o?.SlowMs is int s) parts.Add(Loc.T("lm.slow", s));
+            if (o?.LossPercent is int l) parts.Add(Loc.T("lm.loss", l));
+            if (o?.DownAfter is int d) parts.Add(Loc.Count("lm.down", d));   // the unit, as the report row "Down when" says it
+            return parts.Count == 0 ? Loc.T("lm.global") : string.Join(", ", parts);
         }
     }
 }

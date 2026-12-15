@@ -104,8 +104,8 @@ namespace PingTool
             {
                 if (failureSaid) return (last, null);
                 failureSaid = true;
-                string why = readError is { Length: > 0 } reason ? reason.Length <= 80 ? reason : TextCut.Units(reason, 77) + "..." : "no reason given";
-                return (last, $"The network cards could not be read ({why}): changes of the network are not recorded until they can be.");
+                string why = readError is { Length: > 0 } reason ? reason.Length <= 80 ? reason : TextCut.Units(reason, 77) + "..." : Loc.T("nw.unread.noreason");
+                return (last, Loc.T("nw.unread", why));
             }
 
             // The first good reading after a failure that was SAID closes the period it opened: without it the events say when the cards
@@ -121,7 +121,7 @@ namespace PingTool
         }
 
         // Said when the cards can be read again after a failure that was said.
-        internal const string ReadAgain = "The network cards can be read again.";
+        internal static string ReadAgain => Loc.T("nw.readagain");
 
         // The tunnel cards Windows makes by itself (Teredo, 6to4, ISATAP: they come and go for no reason that matters). Not every card of
         // the type "Tunnel": a VPN adapter can be one, and its connecting, disconnecting or changing address is exactly what this watch is for.
@@ -161,19 +161,19 @@ namespace PingTool
             var b = before.GroupBy(n => n.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
             var a = after.GroupBy(n => n.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
-            static string Gw(string g) => g.Length == 0 ? "none" : g;
+            static string Gw(string g) => g.Length == 0 ? Loc.T("nw.gw.none") : g;
             // "gateway 192.168.1.1", "gateways 192.168.1.1, 10.0.0.1": the word follows how many there are (on either side of a change).
-            static string Word(params string[] gateways) => gateways.Any(g => g.Contains(", ", StringComparison.Ordinal)) ? "gateways" : "gateway";
+            static string Word(params string[] gateways) => Loc.T(gateways.Any(g => g.Contains(", ", StringComparison.Ordinal)) ? "nw.gw.many" : "nw.gw.one");
             var parts = new List<string>();
             foreach (string name in b.Keys.Union(a.Keys).OrderBy(n => n, StringComparer.Ordinal))
             {
                 bool had = b.TryGetValue(name, out var was), has = a.TryGetValue(name, out var now);
-                if (!had) parts.Add($"{name} connected ({now!.Addresses}, {Word(now.Gateway)} {Gw(now.Gateway)})");
-                else if (!has) parts.Add($"{name} disconnected");
+                if (!had) parts.Add(Loc.T("nw.connected", name, now!.Addresses, Word(now.Gateway), Gw(now.Gateway)));
+                else if (!has) parts.Add(Loc.T("nw.disconnected", name));
                 else if (was!.Addresses != now!.Addresses || was.Gateway != now.Gateway)
                 {
-                    string text = was.Addresses != now.Addresses ? $"{name}: {was.Addresses} -> {now.Addresses}" : $"{name}: {now.Addresses}";
-                    if (was.Gateway != now.Gateway) text += $" ({Word(was.Gateway, now.Gateway)} {Gw(was.Gateway)} -> {Gw(now.Gateway)})";
+                    string text = was.Addresses != now.Addresses ? Loc.T("nw.address", name, was.Addresses, now.Addresses) : Loc.T("nw.same", name, now.Addresses);
+                    if (was.Gateway != now.Gateway) text += Loc.T("nw.gateway", Word(was.Gateway, now.Gateway), Gw(was.Gateway), Gw(now.Gateway));
                     parts.Add(text);
                 }
             }
@@ -181,7 +181,7 @@ namespace PingTool
             if (parts.Count == 0) return null;
             // Only the cards with an IPv4 address are followed (see Snapshot): when none is left it is that which is said, not a "lost
             // connection" - a PC whose network is IPv6 may well still be connected.
-            string line = after.Count == 0 ? "No network card with an IPv4 address is up now; " + string.Join("; ", parts) : string.Join("; ", parts);
+            string line = after.Count == 0 ? Loc.T("nw.nocard") + string.Join("; ", parts) : string.Join("; ", parts);
             return line.Length <= MaxTextLength ? line : TextCut.Units(line, MaxTextLength - 3) + "...";   // the names of the cards are the user's: not through a character
         }
     }

@@ -47,7 +47,7 @@ namespace PingTool
             var c = CultureInfo.InvariantCulture;
             var lines = new List<string>
             {
-                $"Path to {Host} ({Target}) at {Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c)}",
+                Loc.T("pa.head", Host, Target, Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c)),
             };
 
             lines.AddRange(HopLines());
@@ -63,13 +63,13 @@ namespace PingTool
             {
                 string who = h.Address?.ToString() ?? "*";
                 var others = h.Address is null ? h.Seen : h.Seen.Skip(1).ToList();   // an unnamed hop still shows the routers seen at its distance
-                if (others.Count > 0) who += " (also " + string.Join(", ", others) + ")";
+                if (others.Count > 0) who += Loc.T("pa.also", string.Join(", ", others));
                 string ms = h.RttMs is null ? "" : "  " + h.RttMs.Value.ToString(c) + " ms";
                 string flag = h.Status switch
                 {
-                    HopStatus.Reached => "  (destination)",
-                    HopStatus.Unreachable => "  (reports: unreachable)",
-                    HopStatus.Failed => "  (probe failed)",
+                    HopStatus.Reached => Loc.T("pa.flag.reached"),
+                    HopStatus.Unreachable => Loc.T("pa.flag.unreachable"),
+                    HopStatus.Failed => Loc.T("pa.flag.failed"),
                     HopStatus.Expired when h.Detail is { Length: > 0 } => "  (" + h.Detail + ")",   // a router that answered something unusual
                     _ => "",
                 };
@@ -79,51 +79,50 @@ namespace PingTool
 
         private string Verdict()
         {
-            if (Reached) return $"The destination answered at hop {Hops[^1].Ttl}.";
+            if (Reached) return Loc.T("pa.reached", Hops[^1].Ttl);
 
             var last = Hops.Count > 0 ? Hops[^1] : null;
             if (last is { Status: HopStatus.Unreachable })
                 return last.Address is null
-                    ? $"A router reports the destination unreachable at hop {last.Ttl}."
-                    : $"{last.Address} reports the destination unreachable at hop {last.Ttl}.";
+                    ? Loc.T("pa.unreachable.router", last.Ttl)
+                    : Loc.T("pa.unreachable", last.Address, last.Ttl);
 
             // Our own probe broke: nothing was learned about the network, and saying "the fault is on this PC" would be a guess.
             if (last is { Status: HopStatus.Failed })
-                return $"The probe itself failed at hop {last.Ttl} ({last.Detail}): the route could not be traced. This says nothing about the network.";
+                return Loc.T("pa.failed", last.Ttl, last.Detail ?? "");
 
             var farthest = LastResponding;
             if (farthest is null)
-                return "Nothing answered, not even the first router: this PC, its link, or a router or firewall that does not answer these probes can be the cause (many never do), so this alone does not tell which.";
+                return Loc.T("pa.nothing");
+            string at = farthest.Address!.ToString();
 
             // The trace gave up: the hops beyond were never tried, so "they do not answer" would be a claim nobody checked.
             if (GaveUpAfter is int silent)
-                return $"No reply after hop {farthest.Ttl} ({farthest.Address}); the trace stopped there after {silent} silent hops in a row and did not try the hops beyond. "
-                    + "Routers and firewalls that do not answer these probes are common, so this does not show that the path ends there.";
+                return Loc.T("pa.gaveup", farthest.Ttl, at, silent);
 
             // The trace used all its hops: what is beyond the limit was never tried, so the path may well go on.
             if (HopLimit is int limit)
-                return $"The trace ended at its limit of {limit} hops without reaching the destination; the last reply came from hop {farthest.Ttl} ({farthest.Address}). "
-                    + "The hops beyond the limit were not probed, so this does not show where the path ends.";
+                return Loc.T("pa.limit", limit, farthest.Ttl, at);
 
-            return $"Replies stop after hop {farthest.Ttl} ({farthest.Address}): the hops beyond it do not answer.";
+            return Loc.T("pa.stops", farthest.Ttl, at);
         }
 
         // What the trace window shows when the trace breaks off: the hops already found STAY (they say where the path stops, which is what the
         // window is for), the failure goes under them with how far it got. A multi-line TextBox breaks lines on CR LF only.
         public static string FailureText(string shown, int hopsSeen, string reason)
         {
-            string tail = "The trace failed" + (hopsSeen > 0 ? " after " + hopsSeen.ToString(CultureInfo.InvariantCulture) + " hop(s)" : "") + ": " + reason;
+            string tail = hopsSeen > 0 ? Loc.T("pa.tracefail.after", hopsSeen, reason) : Loc.T("pa.tracefail", reason);
             return shown.Length == 0 ? tail : shown.TrimEnd('\r', '\n') + "\r\n\r\n" + tail;
         }
 
-        private static string Said(HopStatus s) => s switch
+        private static string Said(HopStatus s) => Loc.T(s switch
         {
-            HopStatus.Reached => "answered as the destination",
-            HopStatus.Unreachable => "reported the destination unreachable",
-            HopStatus.Expired => "answered as a router on the way",
-            HopStatus.Timeout => "was silent",
-            _ => "could not be probed",
-        };
+            HopStatus.Reached => "pa.said.reached",
+            HopStatus.Unreachable => "pa.said.unreachable",
+            HopStatus.Expired => "pa.said.expired",
+            HopStatus.Timeout => "pa.said.timeout",
+            _ => "pa.said.failed",
+        });
 
         // What differs from the path seen while the target was healthy. Empty when nothing does.
         public static List<string> Compare(PathCapture? healthy, PathCapture during)
@@ -140,20 +139,20 @@ namespace PingTool
 
                 // Load balancing answers from several routers for one distance: it is a change only when no router is common to both.
                 if (before.Count > 0 && now.Count > 0 && !before.Intersect(now).Any())
-                    notes.Add($"Hop {ttl} changed: {string.Join(" / ", before)} when healthy, {string.Join(" / ", now)} now (the route changed).");
+                    notes.Add(Loc.T("pa.changed", ttl, string.Join(" / ", before), string.Join(" / ", now)));
                 else if (before.Count > 0 && now.Count == 0 && i < during.Hops.Count && during.Hops[i].Status != HopStatus.Failed)
                 {
                     // "Silent" only for a hop that really was: an answer without an address (an unreachable report) is an answer.
                     var is_ = during.Hops[i].Status;
                     notes.Add(is_ == HopStatus.Timeout
-                        ? $"Hop {ttl} ({string.Join(" / ", before)}) answered when healthy and is silent now."
-                        : $"Hop {ttl} ({string.Join(" / ", before)}) answered when healthy; now a router {Said(is_)} (without giving its address).");
+                        ? Loc.T("pa.silentnow", ttl, string.Join(" / ", before))
+                        : Loc.T("pa.othernow", ttl, string.Join(" / ", before), Said(is_)));
                 }
                 else if (before.Count == 0 && now.Count > 0 && i < healthy.Hops.Count && healthy.Hops[i].Status == HopStatus.Timeout)
                 {
                     // The other way round: a hop really probed and silent when healthy that answers now. A router that rate-limits its replies
                     // does this too, so it is told as an observation, not as a change of route.
-                    notes.Add($"Hop {ttl} ({string.Join(" / ", now)}) was silent when healthy and answers now (a router that rate-limits its replies does this too: it does not show by itself that the route changed).");
+                    notes.Add(Loc.T("pa.answersnow", ttl, string.Join(" / ", now)));
                 }
                 else if (before.Count > 0 && now.Count > 0 && i < healthy.Hops.Count && i < during.Hops.Count)
                 {
@@ -162,7 +161,7 @@ namespace PingTool
                     var was = healthy.Hops[i].Status;
                     var is_ = during.Hops[i].Status;
                     if (was != is_ && (was is HopStatus.Reached or HopStatus.Unreachable || is_ is HopStatus.Reached or HopStatus.Unreachable))
-                        notes.Add($"Hop {ttl} ({string.Join(" / ", now)}) {Said(was)} when healthy and {Said(is_)} now.");
+                        notes.Add(Loc.T("pa.differs", ttl, string.Join(" / ", now), Said(was), Said(is_)));
                 }
             }
 

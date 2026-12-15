@@ -39,12 +39,11 @@ namespace PingTool
         public string Describe()
         {
             var hidden = new List<string>();
-            if (Targets) hidden.Add("target names and addresses");
-            if (Ips) hidden.Add("IP addresses");
-            if (NetworkNames) hidden.Add("names of the network cards, Wi-Fi networks and access points");
-            if (Computer) hidden.Add("the computer name");
-            return "Hidden by the sender: " + string.Join(", ", hidden) + ". The same pseudonym (target-1, public-ip-2, local-ip-1, network-card-1) stands for the same "
-                + "target, address or card everywhere in this report, so incidents and routes stay linked.";
+            if (Targets) hidden.Add(Loc.T("mk.targets"));
+            if (Ips) hidden.Add(Loc.T("mk.ips"));
+            if (NetworkNames) hidden.Add(Loc.T("mk.cards"));
+            if (Computer) hidden.Add(Loc.T("mk.computer"));
+            return Loc.T("mk.note", string.Join(", ", hidden));
         }
     }
 
@@ -99,7 +98,7 @@ namespace PingTool
 
             var data = d with
             {
-                Machine = masking.Computer ? "hidden" : d.Machine,
+                Machine = masking.Computer ? Loc.T("mk.hidden") : d.Machine,
                 Hosts = hosts,
                 Diagnosis = d.Diagnosis is null ? null : s.Text(d.Diagnosis),
                 IncidentSummary = s.Text(d.IncidentSummary),
@@ -117,7 +116,11 @@ namespace PingTool
 
         private sealed class Scrubber
         {
-            private static readonly Regex WifiSentence = new(@"^Wi-Fi (?:connected to|disconnected from|moved from|roamed to another access point of|signal (?:weak|back to)) ", RegexOptions.CultureInvariant);
+            // The wf.* sentences of LocReport, in both languages ("signal weak:" ends with a mark, not with a space).
+            private static readonly Regex WifiSentence = new(@"^Wi-Fi (?:connected to|disconnected from|moved from|roamed to another access point of|signal (?:weak|back to)"
+                + @"|connecté à|déconnecté de|passé (?:de|à un autre point d'accès de)|au signal (?:faible|revenu à))(?!\w)", RegexOptions.CultureInvariant);
+            // Sentences about no card in particular, whose first words must not be taken for the name of one.
+            private static readonly string[] NoCard = { "The network cards could not be read", "No network card", "Wi-Fi details", "Les cartes réseau n'ont pas pu être lues", "Plus aucune carte réseau", "Les détails du Wi-Fi" };
             private static readonly Regex Ipv4 = new(@"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\d)", RegexOptions.CultureInvariant);
             private static readonly Regex Ipv6 = new(@"(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\w:])", RegexOptions.CultureInvariant);
 
@@ -191,7 +194,11 @@ namespace PingTool
             }
 
             // The address of a resolved target, when the targets are hidden: not even a pseudonym, it would tell nothing.
-            public string NoIp(string text) => Ipv6.Replace(Ipv4.Replace(text, "(hidden)"), "(hidden)");
+            public string NoIp(string text)
+            {
+                string hidden = "(" + Loc.T("mk.hidden") + ")";
+                return Ipv6.Replace(Ipv4.Replace(text, hidden), hidden);
+            }
 
             private string IpName(Match m)
             {
@@ -225,10 +232,11 @@ namespace PingTool
                 for (int p = 0; p < parts.Length; p++)
                 {
                     string part = parts[p];
-                    if (part.StartsWith("The network cards could not be read", StringComparison.Ordinal) || part.StartsWith("No network card", StringComparison.Ordinal)) continue;
+                    if (NoCard.Any(s => part.StartsWith(s, StringComparison.Ordinal))) continue;
 
-                    var named = Regex.Match(part, @"^(?<n>.+?) (?:connected \(|disconnected$)", RegexOptions.CultureInvariant);
-                    if (!named.Success) named = Regex.Match(part, @"^(?<n>[^:]+): ", RegexOptions.CultureInvariant);
+                    // The nw.* sentences of LocReport, in both languages; the French colon has a no-break space before it.
+                    var named = Regex.Match(part, @"^(?<n>.+?) (?:connected \(|disconnected$|connectée \(|déconnectée$)", RegexOptions.CultureInvariant);
+                    if (!named.Success) named = Regex.Match(part, @"^(?<n>[^:]+?) ?: ", RegexOptions.CultureInvariant);
                     if (!named.Success) continue;
 
                     string card = named.Groups["n"].Value;

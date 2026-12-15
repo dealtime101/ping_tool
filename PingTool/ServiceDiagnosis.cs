@@ -75,8 +75,8 @@ namespace PingTool
             if (v4 is not null && v6 is not null && v4 != v6 && (v4 == HostState.Up || v6 == HostState.Up))
             {
                 string weak = v6 == HostState.Up ? "IPv4" : "IPv6", strong = weak == "IPv4" ? "IPv6" : "IPv4";
-                string how = (weak == "IPv4" ? v4 : v6) == HostState.Down ? "fails" : "is slow or failing at times";
-                return $"{name}: {weak} {how} while {strong} answers normally: likely a {weak} problem (the path, the provider or the {weak} side of the server), not the service as a whole; an application that tries {weak} first waits or fails while one that tries {strong} first does not.";
+                string how = Loc.T((weak == "IPv4" ? v4 : v6) == HostState.Down ? "sv.family.fails" : "sv.family.slow");
+                return Loc.T("sv.family", name, weak, how, strong);
             }
 
             var dns = State(named, ProbeKind.Dns);
@@ -92,25 +92,25 @@ namespace PingTool
             var others = new[] { ping, tcp, web }.Where(s => s is not null).ToList();
 
             if (dns == HostState.Down && direct is not null && direct != HostState.Down)
-                return $"{name}: the name does not resolve (the DNS probe fails) while the same address answers when reached directly: likely the DNS service or the resolver, not the server.";
+                return Loc.T("sv.dns.direct", name);
 
             if (dns == HostState.Down && others.Count > 0 && others.All(s => s == HostState.Down))
-                return $"{name}: the name does not resolve, so the other probes of this name fail too: likely DNS (the resolver or the zone); a server that is down is not ruled out.";
+                return Loc.T("sv.dns.all", name);
 
             if (dns != HostState.Down && others.Count >= 2 && others.All(s => s == HostState.Down))
-                return $"{name}: {(dns == HostState.Up ? "the name resolves but " : "")}the server answers none of the probes (ping, port, web): likely the server or the path to it.";
+                return Loc.T(dns == HostState.Up ? "sv.server.named" : "sv.server", name);
 
             if (ping is not null and not HostState.Down && tcp == HostState.Down)
-                return $"{name}: the host answers ping but port {named.First(t => t.Kind == ProbeKind.Tcp && t.State == HostState.Down).Port} does not open: likely the service is stopped or a firewall blocks the port.";
+                return Loc.T("sv.port", name, named.First(t => t.Kind == ProbeKind.Tcp && t.State == HostState.Down).Port);
 
             if (web == HostState.Down && tcp is not null and not HostState.Down)
-                return $"{name}: the port opens but the web request fails: likely the web application (or its certificate, or a redirect), not the network.";
+                return Loc.T("sv.web.port", name);
 
             if (web == HostState.Down && tcp is null && ping is not null and not HostState.Down)
-                return $"{name}: the host answers ping but the web request fails: likely the web application or its port, not the network.";
+                return Loc.T("sv.web.ping", name);
 
             if (web == HostState.Degraded && (tcp == HostState.Up || ping == HostState.Up))
-                return $"{name}: the network answers normally but the web response is slow or failing at times: likely the web application or the load of its server.";
+                return Loc.T("sv.web.slow", name);
 
             return null;
         }

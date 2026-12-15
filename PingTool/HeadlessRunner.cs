@@ -70,7 +70,7 @@ namespace PingTool
         }
 
         public static string ReportNote(string? reportPath, bool lastWriteFailed) =>
-            reportPath is null ? "" : lastWriteFailed ? " The report could not be written to " + reportPath + "." : " Report: " + reportPath;
+            reportPath is null ? "" : Loc.T(lastWriteFailed ? "hl.report.fail" : "hl.report", reportPath);
 
         public delegate Task<ProbeOutcome> ProbeFunc(ProbeTarget target, int timeoutMs, CancellationToken token);
 
@@ -242,9 +242,9 @@ namespace PingTool
 
             long sent = sessions.Sum(s => s.Stats.Sent);
             string summary = sent == 0
-                ? "No probe was made."
-                : $"{sent} probes on {sessions.Count} target(s) in {IncidentLog.FormatDuration(report.GeneratedAt - start)}. {report.IncidentSummary}"
-                    + (finalWritten ? "" : " The final report could not be written.");
+                ? Loc.T("hl.noprobe")
+                : Loc.T("hl.summary", sent, sessions.Count, IncidentLog.FormatDuration(report.GeneratedAt - start), report.IncidentSummary)
+                    + (finalWritten ? "" : Loc.T("hl.notwritten"));
             int code = sent == 0 || !finalWritten ? ErrorCode : incidents.Incidents.Count > 0 ? IncidentCode : OkCode;
             return new HeadlessResult(code, summary, report);
         }

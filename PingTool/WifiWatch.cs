@@ -50,7 +50,7 @@ namespace PingTool
         {
             var text = new StringBuilder();
             foreach (char c in ssid) text.Append(c == '"' ? '\'' : char.IsControl(c) ? '?' : c);
-            return text.Length == 0 ? "(hidden name)" : text.ToString();
+            return text.Length == 0 ? Loc.T("wf.hidden") : text.ToString();
         }
 
         // Reads the connection now. Never throws: Windows without the Wi-Fi component, a service that is stopped, an adapter that goes away
@@ -113,8 +113,7 @@ namespace PingTool
                 : reading.Unavailable ?? Loc.T("ui.wifi.none");
 
         private static WifiReading Unavailable(int code) =>
-            new(null, "Wi-Fi details (network name, access point, signal) could not be read: Windows error " + code.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + ". They are not recorded until they can be.");
+            new(null, Loc.T("wf.unread", code));
 
         private static class Native
         {
@@ -168,24 +167,24 @@ namespace PingTool
             }
 
             if (last is null && now is not null)
-                said.Add($"Wi-Fi connected to \"{now.Ssid}\" (access point {now.Bssid}, signal {now.Quality}%)");
+                said.Add(Loc.T("wf.connected", now.Ssid, now.Bssid, now.Quality));
             else if (last is not null && now is null)
-                said.Add($"Wi-Fi disconnected from \"{last.Ssid}\"");
+                said.Add(Loc.T("wf.disconnected", last.Ssid));
             else if (last is not null && now is not null && last.Ssid != now.Ssid)
-                said.Add($"Wi-Fi moved from \"{last.Ssid}\" to \"{now.Ssid}\" (access point {now.Bssid}, signal {now.Quality}%)");
+                said.Add(Loc.T("wf.moved", last.Ssid, now.Ssid, now.Bssid, now.Quality));
             else if (last is not null && now is not null && last.Bssid != now.Bssid)
-                said.Add($"Wi-Fi roamed to another access point of \"{now.Ssid}\" ({last.Bssid} -> {now.Bssid}, signal {last.Quality}% -> {now.Quality}%)");
+                said.Add(Loc.T("wf.roamed", now.Ssid, last.Bssid, now.Bssid, last.Quality, now.Quality));
 
             if (now is null) weak = false;
             else if (!weak && now.Quality < WifiWatch.WeakBelow)
             {
                 weak = true;
-                said.Add($"Wi-Fi signal weak: {now.Quality}% on \"{now.Ssid}\"");
+                said.Add(Loc.T("wf.weak", now.Quality, now.Ssid));
             }
             else if (weak && now.Quality >= WifiWatch.WeakRecovered)
             {
                 weak = false;
-                said.Add($"Wi-Fi signal back to {now.Quality}% on \"{now.Ssid}\"");
+                said.Add(Loc.T("wf.back", now.Quality, now.Ssid));
             }
 
             last = now;

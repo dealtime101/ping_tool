@@ -225,21 +225,21 @@ namespace PingTool
         public static string CauseText(Incident i, CultureInfo c) => i.Kind == IncidentKind.Outage
             ? i.Cause
             : i.AvgMs is double avg
-                ? string.Format(c, "{0}% loss, avg {1} ms", Availability.FormatLoss(i.LossPercent, c), avg.ToString("0.#", c))
-                : string.Format(c, "{0}% loss, no reply", Availability.FormatLoss(i.LossPercent, c));
+                ? Loc.T("ic.slow", Availability.FormatLoss(i.LossPercent, c), avg.ToString("0.#", c))
+                : Loc.T("ic.slow.noreply", Availability.FormatLoss(i.LossPercent, c));
 
         // The same, whole, as the first line of the details of the selected incident: the column can be too narrow for it.
         public static string DetailLine(Incident i, CultureInfo c) => i.Kind == IncidentKind.Outage
-            ? $"Cause: {CauseText(i, c)} ({i.FailedPings.ToString(c)} failed ping(s))"
-            : $"Detail: {CauseText(i, c)}";
+            ? Loc.Count("ic.cause", i.FailedPings, CauseText(i, c))
+            : Loc.T("ic.detail", CauseText(i, c));
 
         // What the route panel says when the list above it is empty (a blank panel under a blank list does not say that nothing went wrong
         // rather than that something failed to load).
-        public const string NoIncidentDetail = "No incident was recorded in this run: no outage and no slowdown. Nothing failed to load; there is simply nothing to show here.";
+        public static string NoIncidentDetail => Loc.T("ic.nothing");
 
         public string Summary(DateTimeOffset now)
         {
-            if (incidents.Count == 0) return "No incident.";
+            if (incidents.Count == 0) return Loc.T("ic.none");
 
             var outages = incidents.Where(i => i.Kind == IncidentKind.Outage).ToList();
             int slow = incidents.Count - outages.Count;
@@ -250,16 +250,15 @@ namespace PingTool
             {
                 var down = TimeWithAnOutage(outages, now);
                 // With one outage the longest is the total: saying it twice adds nothing.
-                string longest = outages.Count > 1 ? $", longest {FormatDuration(outages.Max(i => i.Duration(now)))}" : "";
+                string longest = outages.Count > 1 ? Loc.T("ic.longest", FormatDuration(outages.Max(i => i.Duration(now)))) : "";
                 // Several hosts down at once (the box went off) count once: the time during which at least one was down.
-                string what = outages.Select(i => i.Host).Distinct().Count() > 1 ? "with a target down" : "down";
-                parts.Add($"{outages.Count} outage{(outages.Count == 1 ? "" : "s")} ({FormatDuration(down)} {what}{longest})");
+                string what = Loc.T(outages.Select(i => i.Host).Distinct().Count() > 1 ? "ic.down.target" : "ic.down");
+                parts.Add(Loc.Count("ic.outages", outages.Count, FormatDuration(down), what, longest));
             }
 
-            if (slow > 0) parts.Add($"{slow} slowdown{(slow == 1 ? "" : "s")}");
+            if (slow > 0) parts.Add(Loc.Count("ic.slowdowns", slow));
 
-            return string.Create(CultureInfo.InvariantCulture,
-                $"{incidents.Count} incident{(incidents.Count == 1 ? "" : "s")} on {hosts} host{(hosts == 1 ? "" : "s")}: {string.Join(", ", parts)}.");
+            return Loc.T("ic.summary", Loc.Count("ic.incidents", incidents.Count), Loc.Count("ic.hosts", hosts), string.Join(", ", parts));
         }
 
         // The length of the union of the outages' intervals: two hosts down for the same ten minutes are ten minutes, not twenty.
@@ -281,8 +280,7 @@ namespace PingTool
 
         // How incidents are dated, written once for the window and the report. The size of the window is the detector's own constant, so
         // this text cannot go out of date with the rule it describes.
-        public static string DatingNote => string.Create(CultureInfo.InvariantCulture,
-            $"An outage starts at its first failed ping. A slowdown is dated when detected (after {HostMonitor.WindowSize} pings).");
+        public static string DatingNote => Loc.T("ic.dating", HostMonitor.WindowSize);
 
         public static string FormatDuration(TimeSpan d)
         {

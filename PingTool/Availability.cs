@@ -138,14 +138,15 @@ namespace PingTool
                 .Where(hour => row.Hours[hour] is { Lost: > 0 })
                 .Select(hour => Title(row.Day, hour, row.Hours[hour]))));
 
-        public static string Title(DateTime day, int hour, HourCell? cell) =>
-            cell is { NoSuchHour: true }
-                ? string.Create(CultureInfo.InvariantCulture, $"{day:yyyy-MM-dd} {hour:00}:00 - this hour does not exist (the clocks went forward)")
-            : cell is null || cell.Sent == 0
-                ? string.Create(CultureInfo.InvariantCulture, $"{day:yyyy-MM-dd} {hour:00}:00 - no ping")
-                : string.Create(CultureInfo.InvariantCulture, $"{day:yyyy-MM-dd} {hour:00}:00 - {FormatLoss(cell.LossPercent, CultureInfo.InvariantCulture)}% lost ({cell.Lost} of {cell.Sent})")
-                    + (cell.Repeats <= 1 ? ""
-                        : cell.Seen > 1 ? " - this clock hour happened twice (the clocks went back): the worse of the two is shown"
-                        : " - this clock hour happened twice (the clocks went back) and only one of the two has pings" + (cell.Offset is { } o ? $" (UTC{(o < TimeSpan.Zero ? "-" : "+")}{o.Duration():hh\\:mm})" : ""));
+        public static string Title(DateTime day, int hour, HourCell? cell)
+        {
+            string when = string.Create(CultureInfo.InvariantCulture, $"{day:yyyy-MM-dd} {hour:00}:00");
+            if (cell is { NoSuchHour: true }) return Loc.T("rp.hour.skipped", when);
+            if (cell is null || cell.Sent == 0) return Loc.T("rp.hour.noping", when);
+            return Loc.T("rp.hour", when, FormatLoss(cell.LossPercent, CultureInfo.InvariantCulture), cell.Lost, cell.Sent)
+                + (cell.Repeats <= 1 ? ""
+                    : cell.Seen > 1 ? Loc.T("rp.hour.twice")
+                    : Loc.T("rp.hour.twice.one") + (cell.Offset is { } o ? $" (UTC{(o < TimeSpan.Zero ? "-" : "+")}{o.Duration():hh\\:mm})" : ""));
+        }
     }
 }

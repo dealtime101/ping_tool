@@ -53,9 +53,9 @@ namespace PingTool
             var otherEntries = Rename(Within(other, choice.OtherFrom, choice.OtherTo), choice.OtherToOpened);
             if (otherEntries.Count == 0) { emptyName = otherName; return null; }
 
-            // The page is in English, whatever the language of the window: masked, the names of the logs (file names can say as much as an address) go too.
-            var mine = Measure(choice.Mask ? "the log you opened" : openedName, LogReplay.Run(mineEntries), mineEntries);
-            var theirs = Measure(choice.Mask ? "the other log" : otherName, LogReplay.Run(otherEntries), otherEntries);
+            // Masked, the names of the logs (file names can say as much as an address) go too.
+            var mine = Measure(choice.Mask ? Loc.T("pc.opened") : openedName, LogReplay.Run(mineEntries), mineEntries);
+            var theirs = Measure(choice.Mask ? Loc.T("pc.other") : otherName, LogReplay.Run(otherEntries), otherEntries);
             var before = choice.OpenedIsBefore ? mine : theirs;
             var after = choice.OpenedIsBefore ? theirs : mine;
             // A pair counts when both of its sides have pings in the period chosen.
@@ -117,50 +117,49 @@ namespace PingTool
         {
             string H(string host) => name is null ? host : name(host);
             var said = new List<string>();
-            var c = CultureInfo.CurrentCulture;
             var lenB = before.To - before.From;
             var lenA = after.To - after.From;
             string Len(TimeSpan t) => IncidentLog.FormatDuration(t);
 
             if (lenB < ShortPeriod || lenA < ShortPeriod)
-                said.Add($"A period is short (before: {Len(lenB)}, after: {Len(lenA)}): under an hour, one incident or one quiet moment decides the figures.");
+                said.Add(Loc.T("pc.c.short", Len(lenB), Len(lenA)));
             else if (Math.Max(lenB.Ticks, lenA.Ticks) > 2 * Math.Min(lenB.Ticks, lenA.Ticks))
-                said.Add($"The periods are of very different length (before: {Len(lenB)}, after: {Len(lenA)}): the longer one has had more time to meet an incident.");
+                said.Add(Loc.T("pc.c.length", Len(lenB), Len(lenA)));
 
             int shared = before.Hours.Intersect(after.Hours).Count();
             int union = before.Hours.Union(after.Hours).Count();
             if (union > 0 && shared < union / 2.0)
-                said.Add("The two periods were measured at different hours of the day (for instance a night and a working day): a connection that is busier at some hours is not comparable with itself at others.");
+                said.Add(Loc.T("pc.c.hours"));
 
             // What was paired by hand is said first: the comparison of two different addresses is the person's word, not the program's.
             foreach (var p in pairs ?? Array.Empty<HostPair>())
-                said.Add($"{H(p.BeforeName)} (before) and {H(p.AfterName)} (after) are compared as one target, as you paired them: the logs cannot tell that they are the same device or path.");
+                said.Add(Loc.T("pc.c.pair", H(p.BeforeName), H(p.AfterName)));
 
             foreach (var host in before.Hosts.Keys.Except(after.Hosts.Keys, TargetKey.Comparer))
-                said.Add($"{H(host)} is in the \"before\" log only: it is not compared.");
+                said.Add(Loc.T("pc.c.onlybefore", H(host)));
             foreach (var host in after.Hosts.Keys.Except(before.Hosts.Keys, TargetKey.Comparer))
-                said.Add($"{H(host)} is in the \"after\" log only: it is not compared.");
+                said.Add(Loc.T("pc.c.onlyafter", H(host)));
 
             foreach (var (host, b) in before.Hosts)
             {
                 if (!after.Hosts.TryGetValue(host, out var a)) continue;
                 if (b.Pings < FewPings || a.Pings < FewPings)
-                    said.Add($"{H(host)}: few pings (before: {b.Pings.ToString(c)}, after: {a.Pings.ToString(c)}); the percentiles and the loss mean little.");
+                    said.Add(Loc.T("pc.c.few", H(host), b.Pings, a.Pings));
                 if (b.Gaps > TimeSpan.Zero || a.Gaps > TimeSpan.Zero)
-                    said.Add($"{H(host)}: time with no measure (PingTool closed, the PC asleep) - before: {Len(b.Gaps)}, after: {Len(a.Gaps)}; an outage in those holes is not counted.");
+                    said.Add(Loc.T("pc.c.gaps", H(host), Len(b.Gaps), Len(a.Gaps)));
             }
 
-            said.Add("The logs do not record the probe settings (interval, timeout, packet size) or the limits used, nor what was changed between the periods: "
-                + "both are read with the default limits, and a different interval or packet size alone can change the figures. Write down what you changed.");
+            said.Add(Loc.T("pc.c.settings"));
             return said;
         }
 
-        // "better", "worse" or "about the same" for a figure where LOWER is better (latency, loss, outages, time down). Null when one side has no figure.
+        // "better", "worse" or "same" for a figure where LOWER is better (latency, loss, outages, time down). Null when one side has no figure.
+        // A code (the class of the cell, the end of the "pc." key of its words), not a text.
         public static string? Verdict(double? before, double? after, double absoluteSame, double relativeSame = 0.10)
         {
             if (before is not double b || after is not double a) return null;
             double change = Math.Abs(a - b);
-            if (change <= absoluteSame || change <= relativeSame * Math.Abs(b)) return "about the same";
+            if (change <= absoluteSame || change <= relativeSame * Math.Abs(b)) return "same";
             return a < b ? "better" : "worse";
         }
 
@@ -175,18 +174,19 @@ namespace PingTool
             string N(double? v, string unit = "") => v is null ? "-" : v.Value.ToString("0.#", c) + unit;
             // Cut, never rounded up, to two decimals: 99.997 % with a real outage must not read "100 %" (as in the report).
             string Pct(double? v) => v is null ? "-" : (Math.Floor(v.Value * 100 + 1e-9) / 100).ToString("0.##", c) + " %";
-            string Span(PeriodFigures p) => $"{p.From.ToLocalTime():yyyy-MM-dd HH:mm} to {p.To.ToLocalTime():yyyy-MM-dd HH:mm} ({IncidentLog.FormatDuration(p.To - p.From)}), {p.Pings.ToString("N0", c)} pings";
+            string L(string key, params object[] args) => E(Loc.T(key, args));
+            string Span(PeriodFigures p) => Loc.T("pc.span", $"{p.From.ToLocalTime():yyyy-MM-dd HH:mm}", $"{p.To.ToLocalTime():yyyy-MM-dd HH:mm}", IncidentLog.FormatDuration(p.To - p.From), p.Pings.ToString("N0", c));
             string Dur(TimeSpan? t) => t is null ? "-" : IncidentLog.FormatDuration(t.Value);
 
             var h = new StringBuilder();
-            h.AppendLine("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" /><title>PingTool comparison of two periods</title>");
+            h.AppendLine($"<!DOCTYPE html><html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" /><title>{L("pc.title")}</title>");
             h.AppendLine("<style>body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#222;max-width:900px}h1{font-size:22px}h2{font-size:16px;margin-top:28px;border-bottom:1px solid #ccc;padding-bottom:4px}"
                 + "table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#f0f0f0}td.n{text-align:right}"
                 + ".box{background:#fff4e5;border:1px solid #e0b060;padding:8px 12px}.better{color:#1a7f37;font-weight:600}.worse{color:#b00020;font-weight:600}.same{color:#555}.w{overflow-x:auto}small{color:#555}</style></head><body>");
-            h.AppendLine("<h1>PingTool - comparison of two periods</h1>");
-            h.AppendLine(c, $"<p><small>Generated {E(generated.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c))}. Targets are paired by address{(pairOf.Count > 0 ? ", and by hand where said" : "")}. Lower is better for every figure but availability.</small></p>");
-            h.AppendLine("<table><tr><th></th><th>Period</th></tr>");
-            h.AppendLine($"<tr><th>Before: {E(before.Name)}</th><td>{E(Span(before))}</td></tr><tr><th>After: {E(after.Name)}</th><td>{E(Span(after))}</td></tr></table>");
+            h.AppendLine($"<h1>{L("pc.h1")}</h1>");
+            h.AppendLine($"<p><small>{L("pc.generated", generated.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c), pairOf.Count > 0 ? Loc.T("pc.generated.hand") : "")}</small></p>");
+            h.AppendLine($"<table><tr><th></th><th>{L("pc.period")}</th></tr>");
+            h.AppendLine($"<tr><th>{L("pc.before.name", before.Name)}</th><td>{E(Span(before))}</td></tr><tr><th>{L("pc.after.name", after.Name)}</th><td>{E(Span(after))}</td></tr></table>");
 
             var paired = before.Hosts.Where(kv => after.Hosts.ContainsKey(kv.Key)).OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).ToList();
             int better = 0, worse = 0, same = 0;
@@ -195,54 +195,51 @@ namespace PingTool
             foreach (var (host, b) in paired)
             {
                 var a = after.Hosts[host];
-                string pairedNote = pairOf.TryGetValue(host, out var hand) ? $" (before: {Name(hand.BeforeName)}, after: {Name(hand.AfterName)}; paired by hand)" : "";
-                tables.AppendLine(c, $"<h2>{E(Name(host) + pairedNote)}</h2><div class=\"w\"><table><tr><th>Figure</th><th>Before</th><th>After</th><th>Change</th></tr>");
+                string pairedNote = pairOf.TryGetValue(host, out var hand) ? Loc.T("pc.paired", Name(hand.BeforeName), Name(hand.AfterName)) : "";
+                tables.AppendLine($"<h2>{E(Name(host) + pairedNote)}</h2><div class=\"w\"><table><tr><th>{L("pc.figure")}</th><th>{L("pc.before")}</th><th>{L("pc.after")}</th><th>{L("pc.change")}</th></tr>");
 
-                void Line(string name, string left, string right, string? verdict, string change, bool count = false)
+                void Line(string key, string left, string right, string? verdict, string change, bool count = false)
                 {
-                    string css = verdict switch { "better" => "better", "worse" => "worse", _ => "same" };
-                    tables.AppendLine($"<tr><th>{E(name)}</th><td class=\"n\">{E(left)}</td><td class=\"n\">{E(right)}</td><td class=\"{css}\">{E(change)}{(verdict is null ? "" : " - " + verdict)}</td></tr>");
+                    tables.AppendLine($"<tr><th>{L(key)}</th><td class=\"n\">{E(left)}</td><td class=\"n\">{E(right)}</td><td class=\"{verdict ?? "same"}\">{E(change)}{(verdict is null ? "" : " - " + L("pc." + verdict))}</td></tr>");
                     if (!count) return;
-                    if (verdict == "better") better++; else if (verdict == "worse") worse++; else if (verdict == "about the same") same++;
+                    if (verdict == "better") better++; else if (verdict == "worse") worse++; else if (verdict == "same") same++;
                 }
 
                 string Diff(double? x, double? y, string unit) => x is double p && y is double q ? (q - p >= 0 ? "+" : "") + (q - p).ToString("0.#", c) + unit : "";
 
-                Line("Pings", b.Pings.ToString("N0", c), a.Pings.ToString("N0", c), null, "");
-                Line("Time measured", Dur(b.Measured), Dur(a.Measured), null, "");
+                string points = Loc.T("pc.points");
+                Line("pc.pings", b.Pings.ToString("N0", c), a.Pings.ToString("N0", c), null, "");
+                Line("pc.measured", Dur(b.Measured), Dur(a.Measured), null, "");
                 double? availB = b.Availability.AvailabilityPercent, availA = a.Availability.AvailabilityPercent;
                 // Higher is better: compared as the share of time spent down, so the same rule applies.
-                Line("Availability", Pct(availB), Pct(availA),
-                    Verdict(availB is null ? null : 100 - availB, availA is null ? null : 100 - availA, 0.01), Diff(availB, availA, " points"), true);
-                Line("Outages", b.Availability.Outages.ToString(c), a.Availability.Outages.ToString(c), Verdict(b.Availability.Outages, a.Availability.Outages, 0, 0),
+                Line("rp.availability", Pct(availB), Pct(availA),
+                    Verdict(availB is null ? null : 100 - availB, availA is null ? null : 100 - availA, 0.01), Diff(availB, availA, points), true);
+                Line("rp.outages", b.Availability.Outages.ToString(c), a.Availability.Outages.ToString(c), Verdict(b.Availability.Outages, a.Availability.Outages, 0, 0),
                     Diff(b.Availability.Outages, a.Availability.Outages, ""), true);
-                Line("Total down", Dur(b.Availability.TotalDown), Dur(a.Availability.TotalDown),
+                Line("rp.totaldown",Dur(b.Availability.TotalDown), Dur(a.Availability.TotalDown),
                     Verdict(b.Availability.TotalDown.TotalSeconds, a.Availability.TotalDown.TotalSeconds, 5), Diff(b.Availability.TotalDown.TotalSeconds, a.Availability.TotalDown.TotalSeconds, " s"), true);
-                Line("Longest outage", Dur(b.Availability.Longest), Dur(a.Availability.Longest),
+                Line("rp.longest",Dur(b.Availability.Longest), Dur(a.Availability.Longest),
                     Verdict(b.Availability.Longest?.TotalSeconds ?? 0, a.Availability.Longest?.TotalSeconds ?? 0, 5), "");
-                Line("Ping loss", N(b.LossPercent, " %"), N(a.LossPercent, " %"), Verdict(b.LossPercent, a.LossPercent, 0.5), Diff(b.LossPercent, a.LossPercent, " points"), true);
-                Line("Latency, average", N(b.Avg, " ms"), N(a.Avg, " ms"), Verdict(b.Avg, a.Avg, 2), Diff(b.Avg, a.Avg, " ms"), true);
-                Line("Latency, median (p50)", N(b.P50, " ms"), N(a.P50, " ms"), Verdict(b.P50, a.P50, 2), Diff(b.P50, a.P50, " ms"));
-                Line("Latency, p95", N(b.P95, " ms"), N(a.P95, " ms"), Verdict(b.P95, a.P95, 2), Diff(b.P95, a.P95, " ms"));
-                Line("Latency, p99", N(b.P99, " ms"), N(a.P99, " ms"), Verdict(b.P99, a.P99, 2), Diff(b.P99, a.P99, " ms"));
+                Line("rp.pingloss", N(b.LossPercent, " %"), N(a.LossPercent, " %"), Verdict(b.LossPercent, a.LossPercent, 0.5), Diff(b.LossPercent, a.LossPercent, points), true);
+                Line("pc.avg",N(b.Avg, " ms"), N(a.Avg, " ms"), Verdict(b.Avg, a.Avg, 2), Diff(b.Avg, a.Avg, " ms"), true);
+                Line("pc.p50",N(b.P50, " ms"), N(a.P50, " ms"), Verdict(b.P50, a.P50, 2), Diff(b.P50, a.P50, " ms"));
+                Line("pc.p95",N(b.P95, " ms"), N(a.P95, " ms"), Verdict(b.P95, a.P95, 2), Diff(b.P95, a.P95, " ms"));
+                Line("pc.p99",N(b.P99, " ms"), N(a.P99, " ms"), Verdict(b.P99, a.P99, 2), Diff(b.P99, a.P99, " ms"));
                 tables.AppendLine("</table></div>");
             }
 
-            h.AppendLine("<h2>In short</h2>");
+            h.AppendLine($"<h2>{L("pc.short")}</h2>");
+            // The two counts are coloured: their places are filled after the sentence is encoded.
             h.AppendLine(paired.Count == 0
-                ? "<p class=\"box\">No target is in both logs, so nothing can be compared. Targets are paired by address.</p>"
-                : $"<p>{paired.Count.ToString(c)} target(s) in both periods. Across availability, outages, time down, loss and average latency: <span class=\"better\">{better.ToString(c)} better</span>, "
-                    + $"<span class=\"worse\">{worse.ToString(c)} worse</span>, {same.ToString(c)} about the same. \"About the same\" means a change under 10 % or under the noise of the figure "
-                    + "(2 ms, 0.5 point of loss, 5 s of outage).</p>");
+                ? $"<p class=\"box\">{L("pc.nothing")}</p>"
+                : "<p>" + string.Format(c, L("pc.result", paired.Count, "{0}", "{1}", same),
+                    $"<span class=\"better\">{L("pc.result.better", better)}</span>", $"<span class=\"worse\">{L("pc.result.worse", worse)}</span>") + "</p>");
 
-            h.AppendLine("<h2>Read with care</h2><div class=\"box\"><ul>");
+            h.AppendLine($"<h2>{L("pc.care")}</h2><div class=\"box\"><ul>");
             foreach (string caution in Cautions(before, after, Name, options?.Pairs)) h.AppendLine($"<li>{E(caution)}</li>");
             h.AppendLine("</ul></div>");
             h.Append(tables);
-            h.AppendLine("<hr /><p><small>Generated by PingTool from its log files. "
-                + (options?.Mask == true ? "The names and addresses of the targets are replaced by target-1, target-2...: what they stand for is not in this file."
-                                         : "The names of the targets are written as they are in the logs; this file is not masked.")
-                + "</small></p></body></html>");
+            h.AppendLine($"<hr /><p><small>{L("pc.foot", Loc.T(options?.Mask == true ? "pc.foot.masked" : "pc.foot.plain"))}</small></p></body></html>");
             return h.ToString();
         }
     }

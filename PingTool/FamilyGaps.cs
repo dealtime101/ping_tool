@@ -39,15 +39,15 @@ namespace PingTool
             {
                 int more = lines.Count - MaxLines;
                 lines = lines.Take(MaxLines).ToList();
-                lines.Add($"(+{more.ToString(CultureInfo.InvariantCulture)} more)");
+                lines.Add(Loc.T("fg.more", more));
             }
 
             return lines;
         }
 
         private static string Line(string name, string failed, string answered, (DateTimeOffset From, DateTimeOffset To) gap) =>
-            $"{name}: only {answered} answered from {gap.From.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} to "
-            + $"{gap.To.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} ({IncidentLog.FormatDuration(gap.To - gap.From)}): {failed} was down.";
+            Loc.T("fg.line", name, answered, gap.From.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                gap.To.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), IncidentLog.FormatDuration(gap.To - gap.From), failed);
 
         private static List<(DateTimeOffset From, DateTimeOffset To)> OutagesOf(string address, IReadOnlyList<Incident> incidents, DateTimeOffset end) =>
             incidents.Where(i => i.Kind == IncidentKind.Outage && TargetKey.Same(i.Host, address))

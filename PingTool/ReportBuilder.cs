@@ -39,7 +39,7 @@ namespace PingTool
     // drawn as inline SVG. Meant to be sent to an ISP or an IT team who do not have PingTool.
     //
     // It is written for a reader somewhere else, so it does not use this PC's culture:
-    // numbers use a decimal point and times are ISO-like with their UTC offset.
+    // numbers use a decimal point and times are ISO-like with their UTC offset. Only its words follow the language of the window.
     // Everything the user typed (host names) goes through HtmlEncode. The markup is kept
     // well-formed (every tag closed) so it can also be checked by an XML parser.
     internal static class ReportBuilder
@@ -66,9 +66,13 @@ namespace PingTool
             string WhoHost(string host) => d.Hosts.FirstOrDefault(x => TargetKey.Same(x.Address, host)) is { } named ? Who(named) : E(host);
             // Cut, never rounded up, to two decimals: 99.997 % with a real outage must not read "100 %" in a claim to a provider.
             string Pct(double v) => (Math.Floor(v * 100 + 1e-9) / 100).ToString("0.##", c);
+            // The words are in the language of the window (LocReport); L = a text, encoded; H = a text whose arguments are already HTML; Th = a header row.
+            string L(string key, params object[] args) => E(Loc.T(key, args));
+            string H(string key, params string[] html) => string.Format(c, L(key, html.Select((_, i) => (object)("{" + i + "}")).ToArray()), html);
+            string Th(params string[] keys) => "<tr>" + string.Concat(keys.Select(k => "<th>" + L(k) + "</th>")) + "</tr>";
 
             h.AppendLine("<!DOCTYPE html>");
-            h.AppendLine("<html lang=\"en\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" /><title>PingTool diagnostic report</title>");
+            h.AppendLine($"<html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" /><title>{L("rp.title")}</title>");
             h.AppendLine("<style>body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#222;max-width:900px}"
                 + "h1{font-size:22px}h2{font-size:16px;margin-top:28px;border-bottom:1px solid #ccc;padding-bottom:4px}"
                 + "table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}"
@@ -88,27 +92,27 @@ namespace PingTool
                 + ".gl{display:inline-block;width:12px;height:12px;border:1px solid #bbb;vertical-align:middle}"
                 + "pre{background:#f6f6f6;border:1px solid #ccc;padding:8px;font-size:12px;overflow-x:auto}</style></head><body>");
 
-            h.AppendLine("<h1>PingTool diagnostic report</h1>");
+            h.AppendLine($"<h1>{L("rp.title")}</h1>");
 
             h.AppendLine("<table class=\"meta\">");
-            Row(h, "Generated", T(d.GeneratedAt), E);
+            Row(h, Loc.T("rp.generated"), T(d.GeneratedAt), E);
             var end = d.PeriodEnd ?? d.GeneratedAt;
-            Row(h, "Monitoring period", $"{T(d.RunStart)} to {T(end)} ({IncidentLog.FormatDuration(end - d.RunStart)})", E);
-            if (d.FromLogFile) Row(h, "Source", "rebuilt from PingTool log files (the computer and the probe settings are not recorded in them)", E);
-            else Row(h, "Computer", d.Machine, E);
-            Row(h, "PingTool version", d.Version, E);
-            if (d.MaskedNote is not null) Row(h, "Privacy", d.MaskedNote, E);
-            if (!d.FromLogFile) Row(h, "Probe settings", $"one echo request every {d.IntervalMs} ms, timeout {d.TimeoutMs} ms, {d.PacketSize} bytes", E);
-            Row(h, d.FromLogFile ? $"Degraded when (last {HostMonitor.WindowSize} pings; default limits, the log does not record them)" : $"Degraded when (last {HostMonitor.WindowSize} pings)",$"loss at least {d.DegradedLossPercent}% or average latency at least {d.DegradedLatencyMs} ms"
-                + (d.DegradedMos > 0 ? $" or voice quality (MOS) below {d.DegradedMos.ToString("0.0", c)}" : ""), E);
-            Row(h, d.FromLogFile ? "Down when (default limit, the log does not record it)" : "Down when", $"{d.DownAfter} failed pings in a row", E);
+            Row(h, Loc.T("rp.period"), Loc.T("rp.span", T(d.RunStart), T(end), IncidentLog.FormatDuration(end - d.RunStart)), E);
+            if (d.FromLogFile) Row(h, Loc.T("rp.source"), Loc.T("rp.source.log"), E);
+            else Row(h, Loc.T("rp.computer"), d.Machine, E);
+            Row(h, Loc.T("rp.version"), d.Version, E);
+            if (d.MaskedNote is not null) Row(h, Loc.T("rp.privacy"), d.MaskedNote, E);
+            if (!d.FromLogFile) Row(h, Loc.T("rp.settings"), Loc.T("rp.settings.value", d.IntervalMs, d.TimeoutMs, d.PacketSize), E);
+            Row(h, Loc.T(d.FromLogFile ? "rp.degraded.when.log" : "rp.degraded.when", HostMonitor.WindowSize), Loc.T("rp.degraded.value", d.DegradedLossPercent, d.DegradedLatencyMs)
+                + (d.DegradedMos > 0 ? Loc.T("rp.degraded.mos", d.DegradedMos.ToString("0.0", c)) : ""), E);
+            Row(h, Loc.T(d.FromLogFile ? "rp.down.when.log" : "rp.down.when"), Loc.T("rp.down.value", d.DownAfter), E);
             h.AppendLine("</table>");
 
             // The figures a provider's support asks for first, before any graph.
             if (d.Hosts.Count > 0)
             {
-                h.AppendLine("<h2>Availability</h2>");
-                h.AppendLine("<table><tr><th>Target</th><th>Availability</th><th>Outages</th><th>Total down</th><th>Average outage</th><th>Longest outage</th><th>Ping loss</th></tr>");
+                h.AppendLine($"<h2>{L("rp.availability")}</h2>");
+                h.AppendLine("<table>" + Th("rp.target", "rp.availability", "rp.outages", "rp.totaldown", "rp.meanoutage", "rp.longest", "rp.pingloss"));
                 foreach (var x in d.Hosts)
                 {
                     var row = Availability.For(x.Address, d.Incidents, d.RunStart, end);
@@ -119,16 +123,15 @@ namespace PingTool
                 }
 
                 h.AppendLine("</table>");
-                h.AppendLine("<p><small>Availability = the share of the monitoring period not spent in an outage. An outage runs from the first failed ping to the first "
-                    + "reply after it (one still going on counts up to the end of the period); a slowdown is not counted as down. Ping loss = lost pings over pings sent.</small></p>");
+                h.AppendLine($"<p><small>{L("rp.availability.note")}</small></p>");
             }
 
             // Outages that began in a maintenance window are counted above, as they were real: here are the figures without them, so that an
             // expected interruption is told apart from a fault. Nothing is removed from the incidents below.
             if (d.Hosts.Count > 0 && d.Incidents.Any(i => i.Planned && i.Kind == IncidentKind.Outage))
             {
-                h.AppendLine("<h3>Without the maintenance windows</h3>");
-                h.AppendLine("<table><tr><th>Target</th><th>Availability</th><th>Outages</th><th>Total down</th></tr>");
+                h.AppendLine($"<h3>{L("rp.unplanned")}</h3>");
+                h.AppendLine("<table>" + Th("rp.target", "rp.availability", "rp.outages", "rp.totaldown"));
                 foreach (var x in d.Hosts)
                 {
                     var unplanned = Availability.For(x.Address, d.Incidents.Where(i => !i.Planned), d.RunStart, end);
@@ -137,12 +140,12 @@ namespace PingTool
                 }
 
                 h.AppendLine("</table>");
-                h.AppendLine("<p><small>Incidents that began in a maintenance window (the MaintenanceWindows of settings.json) are marked \"planned\" in the list of incidents and left out of this table; no alert was raised for them.</small></p>");
+                h.AppendLine($"<p><small>{L("rp.unplanned.note")}</small></p>");
             }
 
-            h.AppendLine("<h2>Where is the fault?</h2>");
+            h.AppendLine($"<h2>{L("rp.where")}</h2>");
             if (d.Diagnosis is null)
-                h.AppendLine("<p>Not enough targets to compare yet: at least two must have been pinged.</p>");
+                h.AppendLine($"<p>{L("rp.where.few")}</p>");
             else
                 h.AppendLine(c, $"<p class=\"box{(d.Hosts.All(x => x.State == HostState.Up) ? " ok" : "")}\">{E(d.Diagnosis).Replace("\n", "<br />", StringComparison.Ordinal)}</p>");
 
@@ -151,42 +154,39 @@ namespace PingTool
             if (familyGaps.Count > 0)
                 h.AppendLine(c, $"<p class=\"box\">{string.Join("<br />", familyGaps.Select(E))}</p>");
 
-            h.AppendLine("<h2>Targets</h2>");
-            h.AppendLine("<table><tr><th>Target</th><th>Address</th><th>State</th><th>Sent</th><th>Lost</th><th>Loss %</th>"
-                + "<th>Min ms</th><th>Avg ms</th><th>Max ms</th><th>Jitter ms</th><th>MOS</th><th>Limits</th></tr>");
+            h.AppendLine($"<h2>{L("rp.targets")}</h2>");
+            h.AppendLine("<table>" + Th("rp.target", "rp.address", "rp.state", "rp.sent", "rp.lost", "rp.losspct", "rp.min", "rp.avg", "rp.max", "rp.jitter", "rp.mos", "rp.limits"));
             foreach (var x in d.Hosts)
             {
-                string state = x.State switch { HostState.Down => "<td class=\"down\">Down</td>", HostState.Degraded => "<td class=\"deg\">Degraded</td>", _ => "<td>Up</td>" };
+                string state = x.State switch { HostState.Down => $"<td class=\"down\">{L("rp.state.down")}</td>", HostState.Degraded => $"<td class=\"deg\">{L("rp.state.degraded")}</td>", _ => $"<td>{L("rp.state.up")}</td>" };
                 h.AppendLine(c, $"<tr><td>{Who(x)}</td><td>{E(x.IpText)}</td>{state}<td class=\"n\">{x.Sent.ToString(c)}</td><td class=\"n\">{x.Lost.ToString(c)}</td>"
-                    + $"<td class=\"n\">{(x.LossPercent is null ? "-" : E(Availability.FormatLoss(x.LossPercent.Value, c)))}</td><td class=\"n\">{N(x.Min)}</td><td class=\"n\">{N(x.Avg)}</td><td class=\"n\">{N(x.Max)}</td><td class=\"n\">{N(x.Jitter)}</td><td class=\"n\">{(x.Mos is double mos ? E(mos.ToString("0.0", c) + " " + RecentStats.Verdict(mos)) : "-")}</td><td>{E(x.Limits ?? (d.FromLogFile ? "not recorded" : "global limits"))}</td></tr>");   // a log does not record the limits: do not claim the global ones
+                    + $"<td class=\"n\">{(x.LossPercent is null ? "-" : E(Availability.FormatLoss(x.LossPercent.Value, c)))}</td><td class=\"n\">{N(x.Min)}</td><td class=\"n\">{N(x.Avg)}</td><td class=\"n\">{N(x.Max)}</td><td class=\"n\">{N(x.Jitter)}</td><td class=\"n\">{(x.Mos is double mos ? E(mos.ToString("0.0", c) + " " + Loc.T("stats.voice." + RecentStats.Verdict(mos))) : "-")}</td><td>{E(x.Limits ?? Loc.T(d.FromLogFile ? "rp.notrecorded" : "lm.global"))}</td></tr>");   // a log does not record the limits: do not claim the global ones
             }
             h.AppendLine("</table>");
 
             foreach (var x in d.Hosts.Where(x => x.Notice is not null))
                 h.AppendLine(c, $"<p class=\"box\"><b>{Who(x)}</b>: {E(EndSentence(x.Notice!))}</p>");
 
-            h.AppendLine("<h2>Latency over the last pings</h2>");
-            h.AppendLine(c, $"<p><small>Each graph has its own scale (top = the highest value of that target, but never less than {MinScaleMs.ToString(c)} ms). A red tick on the baseline is a lost ping.</small></p>");
+            h.AppendLine($"<h2>{L("rp.latency")}</h2>");
+            h.AppendLine($"<p><small>{L("rp.latency.note", MinScaleMs)}</small></p>");
             foreach (var x in d.Hosts)
             {
                 long top = Math.Max(MinScaleMs, x.History.Count == 0 ? 0 : x.History.Max());
-                h.AppendLine(c, $"<p><b>{Who(x)}</b> <small>(0 to {top.ToString(c)} ms, {x.History.Count.ToString(c)} pings)</small><br />");
+                h.AppendLine(c, $"<p><b>{Who(x)}</b> <small>{L("rp.graph.scale", top, x.History.Count)}</small><br />");
                 h.AppendLine(Svg(x.History, top, c, GraphAlt(x.Label ?? x.Address, x.History, top, c)));
                 h.AppendLine("</p>");
                 // The same pings as text, in time order, for who cannot read the curve (the red ticks are the only mark of a loss).
                 if (x.History.Count > 0)
-                    h.AppendLine(c, $"<details><summary>The {x.History.Count.ToString(c)} pings of {Who(x)} as text, oldest first</summary><p>{E(SamplesText(x.History, c))}</p></details>");
+                    h.AppendLine(c, $"<details><summary>{H("rp.graph.text", x.History.Count.ToString(c), Who(x))}</summary><p>{E(SamplesText(x.History, c))}</p></details>");
             }
 
             // When the cuts happen: one grid per target, a row per day, a column per hour, coloured by the share of lost pings.
             var grids = d.Hosts.Where(x => x.Hours is { Count: > 0 }).ToList();
             if (grids.Count > 0)
             {
-                h.AppendLine("<h2>Loss by hour</h2>");
-                h.AppendLine("<p><small>Each square is one clock hour: <span class=\"hn gl\"></span> no ping (or an hour the clocks skipped, said when you hover it), <span class=\"h0 gl\"></span> no loss, "
-                    + "<span class=\"h1 gl\"></span> up to 5 %, <span class=\"h2 gl\"></span> up to 30 %, <span class=\"h3 gl\"></span> more than 30 %. "
-                    + "The stripes say it without the colours: one way, the other way, both ways. "
-                    + $"The {Availability.MaxGridDays.ToString(c)} most recent days are shown. Hover a square for its figures, or open the text under the grid (they are also in the text of each square).</small></p>");
+                h.AppendLine($"<h2>{L("rp.hours")}</h2>");
+                string Square(string css) => $"<span class=\"{css} gl\"></span>";
+                h.AppendLine($"<p><small>{H("rp.hours.note", Square("hn"), Square("h0"), Square("h1"), Square("h2"), Square("h3"), Availability.MaxGridDays.ToString(c))}</small></p>");
                 foreach (var x in grids)
                 {
                     h.AppendLine(c, $"<p><b>{Who(x)}</b></p>");
@@ -210,38 +210,37 @@ namespace PingTool
                     h.AppendLine("</table>");
                     // The same figures as plain text, for the person who cannot hover (a phone) and does not use a screen reader.
                     string lossHours = Availability.LossHoursText(grid);
-                    h.AppendLine(c, $"<details><summary>The hours with lost pings of {Who(x)} as text</summary><p>{(lossHours.Length == 0 ? "No ping was lost in the hours shown." : E(lossHours))}</p></details>");
+                    h.AppendLine(c, $"<details><summary>{H("rp.hours.text", Who(x))}</summary><p>{(lossHours.Length == 0 ? L("rp.hours.none") : E(lossHours))}</p></details>");
                 }
             }
 
-            h.AppendLine("<h2>Incidents</h2>");
+            h.AppendLine($"<h2>{L("rp.incidents")}</h2>");
             h.AppendLine(c, $"<p>{E(d.IncidentSummary)}</p>");
             // The incidents of a log are found again from its pings, not read back: said where they are listed, so that they are not
             // taken for the incidents the program showed at the time (other limits, another version of the detection may have been in use).
             if (d.FromLogFile)
-                h.AppendLine("<p><small>These incidents were detected again from the pings of the log, with the default limits given above: the log does not record the limits that were in use, so they may differ from what was shown while it was recorded.</small></p>");
+                h.AppendLine($"<p><small>{L("rp.incidents.log")}</small></p>");
             if (d.Incidents.Count > 0)
             {
-                h.AppendLine("<table><tr><th>Target</th><th>Type</th><th>Start</th><th>End</th><th>Duration</th><th>Failed pings</th><th>Cause / detail</th><th>#</th></tr>");
+                h.AppendLine("<table>" + Th("rp.target", "rp.in.type", "rp.in.start", "rp.in.end", "rp.in.duration", "rp.in.failed", "rp.in.cause", "rp.in.times"));
                 foreach (var i in d.Incidents)
                 {
                     bool outage = i.Kind == IncidentKind.Outage;
                     // No average = not one reply in the window of the monitor: said, not "average - ms".
                     string detail = outage ? i.Cause
-                        : i.AvgMs is null ? $"{Availability.FormatLoss(i.LossPercent, c)}% loss, no reply in the last {HostMonitor.WindowSize} pings"
-                        : $"{Availability.FormatLoss(i.LossPercent, c)}% loss, average {N(i.AvgMs)} ms";
-                    h.AppendLine(c, $"<tr><td>{WhoHost(i.Host)}</td><td>{(outage ? "Outage" : "Slowdown")}</td><td>{E(T(i.Start))}</td>"
-                        + $"<td>{(i.End is null ? "ongoing" : E(T(i.End.Value)))}</td><td>{E(IncidentLog.FormatDuration(i.Duration(end)))}</td>"
-                        + $"<td class=\"n\">{(outage ? i.FailedPings.ToString(c) : "-")}</td><td>{E(detail + (i.Planned ? " (planned maintenance)" : ""))}</td><td class=\"n\">{i.Occurrence.ToString(c)}</td></tr>");
+                        : i.AvgMs is null ? Loc.T("rp.in.slow.noreply", Availability.FormatLoss(i.LossPercent, c), HostMonitor.WindowSize)
+                        : Loc.T("rp.in.slow", Availability.FormatLoss(i.LossPercent, c), N(i.AvgMs));
+                    h.AppendLine(c, $"<tr><td>{WhoHost(i.Host)}</td><td>{L(outage ? "ui.in.outage" : "ui.in.slowdown")}</td><td>{E(T(i.Start))}</td>"
+                        + $"<td>{(i.End is null ? L("ui.in.ongoing") : E(T(i.End.Value)))}</td><td>{E(IncidentLog.FormatDuration(i.Duration(end)))}</td>"
+                        + $"<td class=\"n\">{(outage ? i.FailedPings.ToString(c) : "-")}</td><td>{E(detail + (i.Planned ? Loc.T("rp.in.planned") : ""))}</td><td class=\"n\">{i.Occurrence.ToString(c)}</td></tr>");
                 }
 
                 h.AppendLine("</table>");
-                h.AppendLine("<p><small>" + E(IncidentLog.DatingNote) + " "
-                    + "# = how many times this target had that kind of incident.</small></p>");
+                h.AppendLine("<p><small>" + E(IncidentLog.DatingNote) + " " + L("rp.in.count") + "</small></p>");
 
                 // The route to the target when each outage began, hop by hop, with what changed.
                 foreach (var i in d.Incidents.Where(x => x.Path is not null))
-                    h.AppendLine(c, $"<h3>Network path when {WhoHost(i.Host)} went down ({E(T(i.Start))})</h3><pre>{E(i.PathText())}</pre>");
+                    h.AppendLine(c, $"<h3>{H("rp.path", WhoHost(i.Host), E(T(i.Start)))}</h3><pre>{E(i.PathText())}</pre>");
             }
 
             // What happened on THIS side of the line: a cut that matches a Wi-Fi or VPN change may be local (a hint, not a proof).
@@ -251,25 +250,22 @@ namespace PingTool
             if (notes.Count > 0)
             {
                 // Written by hand during the run: what was done, when, so that a change in the figures can be read against it.
-                h.AppendLine("<h2>Notes</h2>");
-                h.AppendLine("<table><tr><th>Time</th><th>Note</th></tr>");
+                h.AppendLine($"<h2>{L("rp.notes")}</h2>");
+                h.AppendLine("<table>" + Th("rp.time", "rp.note"));
                 foreach (var n in notes) h.AppendLine(c, $"<tr><td>{E(T(n.Time))}</td><td>{E(n.Text)}</td></tr>");
                 h.AppendLine("</table>");
             }
 
             if (network.Count > 0)
             {
-                h.AppendLine("<h2>Changes of this PC's network</h2>");
-                h.AppendLine("<table><tr><th>Time</th><th>Change</th></tr>");
+                h.AppendLine($"<h2>{L("rp.network")}</h2>");
+                h.AppendLine("<table>" + Th("rp.time", "rp.change"));
                 foreach (var n in network) h.AppendLine(c, $"<tr><td>{E(T(n.Time))}</td><td>{E(n.Text)}</td></tr>");
                 h.AppendLine("</table>");
-                h.AppendLine("<p><small>An outage that starts when the PC's own network changes (a Wi-Fi access point, a VPN, a cable, a wake from sleep) "
-                    + "may come from this side rather than from the provider, but the two times only coincide: a provider fault can cause a reconnection too. "
-                    + "Check the PC's connection (another device on the same network, the router) before telling the provider it is not at fault.</small></p>");
+                h.AppendLine($"<p><small>{L("rp.network.note")}</small></p>");
             }
 
-            h.AppendLine("<hr /><p><small>Generated by PingTool. A ping measures whether a target answers and how long the round trip takes; "
-                + "it cannot tell a dead service from a firewall rule, so the diagnosis above is a hint, not a proof.</small></p>");
+            h.AppendLine($"<hr /><p><small>{L("rp.foot")}</small></p>");
             h.AppendLine("</body></html>");
             // A wide table scrolls inside its own box on a phone instead of widening the page (every cell text is HTML-encoded,
             // so a literal "<table" can only be ours).
@@ -305,16 +301,15 @@ namespace PingTool
         {
             var ok = history.Where(v => v >= 0).ToList();
             int lost = history.Count - ok.Count;
-            string head = $"Latency of {name}: ";
-            if (history.Count == 0) return head + "no ping yet.";
-            string figures = ok.Count == 0 ? "no ping answered"
-                : $"minimum {ok.Min().ToString(c)} ms, average {ok.Average().ToString("0.#", c)} ms, maximum {ok.Max().ToString(c)} ms";
-            return $"{head}{figures}, {lost.ToString(c)} of {history.Count.ToString(c)} pings lost; scale 0 to {top.ToString(c)} ms, oldest ping on the left.";
+            if (history.Count == 0) return Loc.T("rp.alt.none", name);
+            string figures = ok.Count == 0 ? Loc.T("rp.alt.noanswer")
+                : Loc.T("rp.alt.figures", ok.Min(), ok.Average().ToString("0.#", c), ok.Max());
+            return Loc.T("rp.alt", name, figures, lost, history.Count, top);
         }
 
         // "12, 14, lost, 13 (ms; oldest first)": every ping in time order, a loss in words.
         internal static string SamplesText(IReadOnlyList<long> history, CultureInfo c) =>
-            string.Join(", ", history.Select(v => v < 0 ? "lost" : v.ToString(c))) + " (ms, oldest first).";
+            Loc.T("rp.samples", string.Join(", ", history.Select(v => v < 0 ? Loc.T("rp.sample.lost") : v.ToString(c))));
 
         // Oldest on the left. A lost ping breaks the line and leaves a red tick; a lone success is a dot.
         private static string Svg(IReadOnlyList<long> history, long top, CultureInfo c, string alt)

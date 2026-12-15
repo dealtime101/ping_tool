@@ -200,7 +200,7 @@ namespace PingTool
             if (services.Count == 0) return general;
 
             var shown = services.Take(ServiceDiagnosis.MaxServices).ToList();
-            if (services.Count > shown.Count) shown.Add($"(+{services.Count - shown.Count} more services)");
+            if (services.Count > shown.Count) shown.Add(Loc.T("dx.moreservices", services.Count - shown.Count));
             return general + "\n" + string.Join("\n", shown);
         }
 
@@ -219,20 +219,20 @@ namespace PingTool
 
             if (down.Count == 0)
             {
-                if (slow.Count == 0) return $"All {n} targets answer normally.";
-                if (slow.Count == n) return $"All {n} targets are slow or losing packets: likely this PC's link or the path they share.";
-                return $"{Names(slow)} slow or losing packets while {Others(n - slow.Count, "is fine", "are fine")}: likely specific to {Specific(slow.Count)}.";
+                if (slow.Count == 0) return Loc.T("dx.allfine", n);
+                if (slow.Count == n) return Loc.T("dx.allslow", n);
+                return Loc.T("dx.someslow", Slow(slow), Loc.Count("dx.others.fine", n - slow.Count), Specific(slow.Count));
             }
 
             if (down.Count == n)
                 // Possibilities, not a verdict: this PC, its link, or a path (or a fault) the targets share can each give this; the targets
                 // may even be one device. Ruling the targets out would need independent ones and a check point that answers.
-                return $"All {n} targets are down: this PC, its network link, or something the targets share (a path, a provider) can be the cause; pinging alone cannot tell which.";
+                return Loc.T("dx.alldown", n);
 
             // Some are down and EVERY other one is slow or losing packets: nothing answers well, whatever the target: that points at what they
             // share (this PC's link, the path), not at the one that is down. (It used to say that the others "answer".)
             if (slow.Count > 0 && down.Count + slow.Count == n)
-                return $"{down.Count} of {n} targets {(down.Count == 1 ? "is" : "are")} down and the other {(slow.Count == 1 ? "one is" : slow.Count + " are")} slow or losing packets: likely this PC's link or the path they share.";
+                return Loc.Count("dx.mixed", down.Count, n, Loc.Count("dx.mixed.other", slow.Count));
 
             // Local: a link-local address, or one in the network of this PC's own cards (a global address on the LAN), or a private
             // address when the cards could not say otherwise. A private address of a network the cards are NOT in (behind a router, at the
@@ -252,38 +252,36 @@ namespace PingTool
                 if (local.All(t => t.State != HostState.Down) && remote.All(t => t.State == HostState.Down))
                 {
                     var slowLocal = local.Where(t => t.State == HostState.Degraded).ToList();
-                    return $"{(local.Count == 1 ? "The local target answers" : "Local targets answer")} but {(remote.Count == 1 ? "the Internet target is" : "every Internet target is")} down: likely the router or the Internet link."
-                        + (slowLocal.Count == 0 ? "" : $" {Names(slowLocal)} slow or losing packets, so the local network is not clean either.");
+                    return Loc.T("dx.wan", Loc.Count("dx.wan.local", local.Count), Loc.Count("dx.wan.remote", remote.Count))
+                        + (slowLocal.Count == 0 ? "" : Loc.T("dx.wan.slow", Slow(slowLocal)));
                 }
 
                 if (local.All(t => t.State == HostState.Down) && remote.All(t => t.State != HostState.Down))
                 {
                     var slowRemote = remote.Where(t => t.State == HostState.Degraded).ToList();
-                    return $"{(remote.Count == 1 ? "The Internet target answers" : "Internet targets answer")} but "
-                        + (local.Count == 1 ? "the local target is down: likely that local device." : "the local ones are down: likely those local devices.")
-                        + (slowRemote.Count == 0 ? "" : $" {Names(slowRemote)} slow or losing packets.");
+                    return Loc.T("dx.lan", Loc.Count("dx.lan.remote", remote.Count), Loc.Count("dx.lan.local", local.Count))
+                        + (slowRemote.Count == 0 ? "" : Loc.T("dx.lan.slow", Slow(slowRemote)));
                 }
             }
 
             // Slow ones among the rest are said, not counted as answering normally.
             if (slow.Count > 0)
-                return $"Only {Names(down)} down and {Names(slow)} slow or losing packets while {Others(n - down.Count - slow.Count, "answers", "answer")}: likely specific to {Specific(down.Count + slow.Count)}.";
+                return Loc.T("dx.only.slow", OnlyDown(down), Slow(slow), Loc.Count("dx.others.answer", n - down.Count - slow.Count), Specific(down.Count + slow.Count));
 
-            return $"Only {Names(down)} down while {Others(n - down.Count, "answers", "answer")}: likely specific to {Specific(down.Count)}.";
+            return Loc.T("dx.only", OnlyDown(down), Loc.Count("dx.others.answer", n - down.Count), Specific(down.Count));
         }
 
         // "that target or its path" / "those targets or their paths": the possessive follows the number too.
-        private static string Specific(int count) => count == 1 ? "that target or its path" : "those targets or their paths";
+        private static string Specific(int count) => Loc.Count("dx.specific", count);
 
-        private static string Others(int count, string one, string many) =>
-            count == 1 ? $"the other target {one}" : $"the other {count} targets {many}";
+        // "a is slow or losing packets", "a, b are slow or losing packets": the verb follows the number of names.
+        private static string Slow(List<Target> list) => Loc.Count("dx.slow", list.Count, Names(list));
+        private static string OnlyDown(List<Target> list) => Loc.Count("dx.onlydown", list.Count, Names(list));
 
         private static string Names(List<Target> list)
         {
-            var shown = list.Take(MaxNames).Select(t => t.Name).ToList();
-            string text = string.Join(", ", shown);
-            if (list.Count > MaxNames) text += $" +{list.Count - MaxNames}";
-            return text + (list.Count == 1 ? " is" : " are");
+            string text = string.Join(", ", list.Take(MaxNames).Select(t => t.Name));
+            return list.Count > MaxNames ? text + $" +{list.Count - MaxNames}" : text;
         }
     }
 
