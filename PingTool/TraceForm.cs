@@ -98,7 +98,7 @@ namespace PingTool
             else
             {
                 output.Select(Math.Min(selStart, output.TextLength), selLength);
-                if (output.IsHandleCreated) SendMessage(output.Handle, EM_LINESCROLL, IntPtr.Zero, (IntPtr)top);
+                if (output.IsHandleCreated) SendMessage(output.Handle, EM_LINESCROLL, IntPtr.Zero, (IntPtr)top);   // Win32, not Unity. nosemgrep: unity-sendmessage
             }
         }
 
