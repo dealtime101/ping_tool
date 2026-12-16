@@ -41,7 +41,7 @@ namespace PingTool
         private static readonly System.Text.RegularExpressions.Regex Named = new(@"\b(?<name>token|password|passwd|secret|api[_-]?key|access[_-]?key)(?<sep>\s*[=:]\s*)(?<value>[^\s&;,""']+)", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         // The file is attached to bug reports. What an exception says can hold a secret that the program does not know it holds: the user and
-        // password of an address (https://user:pass@host), the query of an address (?token=...), an Authorization header, a value after
+        // password of an address ("user:password@" before the host), the query of an address (?token=...), an Authorization header, a value after
         // "password=" or "token=". These forms are taken out, and the webhook addresses of the settings. It is a list of forms, not of
         // everything an exception may say: a secret that has none of these forms stays.
         internal static string RemoveSecrets(string text)
