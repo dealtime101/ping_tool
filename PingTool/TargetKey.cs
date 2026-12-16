@@ -24,7 +24,7 @@ namespace PingTool
             int end = rest.AsSpan().IndexOfAny(HostEnd);
             string authority = end < 0 ? rest : rest[..end], tail = end < 0 ? "" : rest[end..];
             // The authority is [user[:password]@]host[:port]: only the host (and the port, which has no letters worth the name) ignores the
-            // case. A user name or a password is case-sensitive, and https://user:Secret@site/ is not https://user:secret@site/. The last "@"
+            // case. A user name or a password is case-sensitive: "user:Secret@" is not "user:secret@". The last "@"
             // ends the user information (a password may hold an unencoded one; the path and the query, after it, never count).
             int at = authority.LastIndexOf('@');
             string userInfo = at < 0 ? "" : authority[..(at + 1)], host = at < 0 ? authority : authority[(at + 1)..];
