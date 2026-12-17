@@ -33,9 +33,11 @@ namespace PingTool
 
             int y = 12;
             Controls.Add(Caption(Loc.T("ui.cmp.which"), 12, y, 536));
+            // "Before" is the log that starts first, unless the person says otherwise.
+            bool openedIsFirst = openedStart <= otherStart;
             // UseMnemonic = false: they show the name of a file, where a "&" is a character, not the mark of a keyboard shortcut.
-            openedFirst = new RadioButton { Text = Loc.T("ui.cmp.before.opened", openedName), UseMnemonic = false, ForeColor = Color.White, Checked = true, AutoSize = false, AutoEllipsis = true, Location = new Point(24, y + 22), Size = new Size(524, 22), AccessibleName = Loc.T("ui.cmp.before.opened.an") };
-            otherFirst = new RadioButton { Text = Loc.T("ui.cmp.before.other", otherName), UseMnemonic = false, ForeColor = Color.White, AutoSize = false, AutoEllipsis = true, Location = new Point(24, y + 44), Size = new Size(524, 22), AccessibleName = Loc.T("ui.cmp.before.other.an") };
+            openedFirst = new RadioButton { Text = Loc.T("ui.cmp.before.opened", openedName), UseMnemonic = false, ForeColor = Color.White, Checked = openedIsFirst, AutoSize = false, AutoEllipsis = true, Location = new Point(24, y + 22), Size = new Size(524, 22), AccessibleName = Loc.T("ui.cmp.before.opened.an") };
+            otherFirst = new RadioButton { Text = Loc.T("ui.cmp.before.other", otherName), UseMnemonic = false, ForeColor = Color.White, Checked = !openedIsFirst, AutoSize = false, AutoEllipsis = true, Location = new Point(24, y + 44), Size = new Size(524, 22), AccessibleName = Loc.T("ui.cmp.before.other.an") };
             Controls.Add(openedFirst);
             Controls.Add(otherFirst);
             y += 80;
