@@ -264,9 +264,10 @@ namespace PingTool
                 if (key is "status" or "final" or "json" or "family" && seen.Add(key))
                 {
                     string decoded = Uri.UnescapeDataString(value);
+                    string example = key switch { "final" => "example.com/home", "json" => "status=ok", "family" => "4", _ => "200" };
                     if (decoded.Length == 0 || decoded.Length > MaxExpectLength || decoded.Any(char.IsControl))
                     {
-                        error = Loc.T("pt.web.expect", key, MaxExpectLength);
+                        error = Loc.T("pt.web.expect", key, MaxExpectLength, example);
                         return false;
                     }
 
@@ -292,7 +293,7 @@ namespace PingTool
                         final = decoded[(scheme?.Length ?? 0)..];
                         if (final.Length == 0)
                         {
-                            error = Loc.T("pt.web.expect", key, MaxExpectLength);
+                            error = Loc.T("pt.web.expect", key, MaxExpectLength, example);
                             return false;
                         }
                     }
