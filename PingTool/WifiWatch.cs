@@ -101,7 +101,7 @@ namespace PingTool
             }
             finally
             {
-                if (handle != IntPtr.Zero) Native.WlanCloseHandle(handle, IntPtr.Zero);
+                if (handle != IntPtr.Zero) _ = Native.WlanCloseHandle(handle, IntPtr.Zero);   // nothing to do about a close that fails
             }
         }
 
