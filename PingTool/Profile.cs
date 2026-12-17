@@ -127,9 +127,9 @@ namespace PingTool
             if (v is 0xFE0E or 0xFE0F)
             {
                 if (b == 0x2139) return true;   // the information sign ("ℹ️"): the one emoji Unicode files under letters
-                var category = Rune.GetUnicodeCategory(before);
-                if (category is UnicodeCategory.OtherSymbol or UnicodeCategory.MathSymbol or UnicodeCategory.CurrencySymbol or UnicodeCategory.ModifierSymbol
-                    or UnicodeCategory.OtherPunctuation or UnicodeCategory.DashPunctuation) return true;
+                if (b is 0x203C or 0x2049 or 0x3030 or 0x303D) return true;   // the only punctuation with an emoji drawing: after a "." or a "-" it changes nothing
+                if (b > 0x7F && Rune.GetUnicodeCategory(before) is UnicodeCategory.OtherSymbol or UnicodeCategory.MathSymbol or UnicodeCategory.CurrencySymbol
+                    or UnicodeCategory.ModifierSymbol) return true;
                 int next = index + rune.Utf16SequenceLength;
                 return (b is >= '0' and <= '9' or '#' or '*') && next < text.Length && text[next] == (char)0x20E3;   // the keycap (combining enclosing keycap)
             }
