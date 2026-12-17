@@ -113,10 +113,12 @@ namespace PingTool
 
         private void Accept()
         {
-            DateTimeOffset? Take(CheckBox box, DateTimePicker picker) => box.Checked ? new DateTimeOffset(picker.Value) : null;
+            // The value of a picker keeps the seconds it was given (those of the first or last ping), which it does not show.
+            static DateTime Minute(DateTimePicker picker) => picker.Value.AddTicks(-(picker.Value.Ticks % TimeSpan.TicksPerMinute));
+            DateTimeOffset? Take(CheckBox box, DateTimePicker picker) => box.Checked ? new DateTimeOffset(Minute(picker)) : null;
             // The end shown as 12:00 is the end of that minute: a ping at 12:00:30 is in.
-            DateTimeOffset? TakeEnd(CheckBox box, DateTimePicker picker) => box.Checked ? new DateTimeOffset(picker.Value.AddMinutes(1).AddTicks(-1)) : null;
-            if (openedPart.Checked && openedFrom.Value > openedTo.Value || otherPart.Checked && otherFrom.Value > otherTo.Value)
+            DateTimeOffset? TakeEnd(CheckBox box, DateTimePicker picker) => box.Checked ? new DateTimeOffset(Minute(picker).AddMinutes(1).AddTicks(-1)) : null;
+            if (openedPart.Checked && Minute(openedFrom) > Minute(openedTo) || otherPart.Checked && Minute(otherFrom) > Minute(otherTo))
             {
                 MessageBox.Show(this, Loc.T("ui.cmp.badrange"), "PingTool");
                 return;
