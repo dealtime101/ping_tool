@@ -13,7 +13,8 @@ namespace PingTool
         public const int MaxFileBytes = 1_000_000;
         public const int MaxHostsPerProfile = 100;
 
-        private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+        // Relaxed: the file is opened by hand, so "Réseau été" is written as it reads, not as é. It is a JSON file, never put in a web page.
+        private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         // A file edited by hand may say "name" or "hosts": the case of a key is not worth a refusal.
         private static readonly JsonSerializerOptions ReadOptions = new()
         {
