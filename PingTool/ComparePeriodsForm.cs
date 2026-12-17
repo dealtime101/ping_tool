@@ -86,8 +86,8 @@ namespace PingTool
             Controls.Add(mask);
             y += 34;
 
-            var ok = new Button { Text = Loc.T("ui.cmp.ok"), Location = new Point(366, y), Size = new Size(90, 28) };
-            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(462, y), Size = new Size(86, 28) };
+            var ok = new Button { Text = Loc.T("ui.cmp.ok"), Location = new Point(366, y), Size = new Size(90, 28), UseVisualStyleBackColor = true };
+            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(462, y), Size = new Size(86, 28), UseVisualStyleBackColor = true };
             AcceptButton = ok;
             CancelButton = cancel;
             Controls.Add(ok);
