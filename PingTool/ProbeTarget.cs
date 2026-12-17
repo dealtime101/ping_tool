@@ -285,7 +285,14 @@ namespace PingTool
                     else if (key == "final")
                     {
                         // host/path, the scheme ignored: what the browser would show once the redirects are over.
-                        final = decoded.Contains("://", StringComparison.Ordinal) ? decoded[(decoded.IndexOf("://", StringComparison.Ordinal) + 3)..] : decoded;
+                        // Only at the start: an address further on belongs to the query (login?next=https://...).
+                        string? scheme = new[] { "https://", "http://" }.FirstOrDefault(s => decoded.StartsWith(s, StringComparison.OrdinalIgnoreCase));
+                        final = decoded[(scheme?.Length ?? 0)..];
+                        if (final.Length == 0)
+                        {
+                            error = Loc.T("pt.web.expect", key, MaxExpectLength);
+                            return false;
+                        }
                     }
                     else
                     {
