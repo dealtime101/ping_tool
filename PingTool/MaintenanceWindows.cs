@@ -36,7 +36,8 @@ namespace PingTool
         {
             days = new HashSet<DayOfWeek>();
             from = to = default;
-            string t = (text ?? "").Trim();
+            // "Sat 00:00 - 06:00" is "Sat 00:00-06:00": the last space is then the one between the days and the hours.
+            string t = System.Text.RegularExpressions.Regex.Replace((text ?? "").Trim(), @"\s*-\s*", "-");
             int space = t.LastIndexOf(' ');
             string range = space < 0 ? t : t[(space + 1)..];
             string dayPart = space < 0 ? "" : t[..space].Trim();
