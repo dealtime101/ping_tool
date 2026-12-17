@@ -80,11 +80,10 @@ namespace PingTool
             return (bottom, Math.Max(0, bottom - band));
         }
 
-        // How many intervals without a ping make a SILENCE, which breaks the line instead of being crossed by it. Two pings of a host are
-        // never exactly one interval apart: the next one is made one interval after the answer of the last, so the time the probe took
-        // is added (with an interval of 1 s, a reply that took 1.2 s puts the next ping 2.2 s after the last). A ping that was not made
-        // is two intervals and more; the threshold is above that, at two and a half, so that a slow answer or the jitter of the timer is
-        // not taken for a silence, and two missing pings (three intervals) are.
+        // How many intervals without a ping make a SILENCE, which breaks the line instead of being crossed by it. A ping is dated when it is
+        // answered, so the time it took to answer is in the distance from the one before, and is taken off: a host that answers in 3 s is
+        // measured without a break. A ping that was not made is two intervals; the threshold is above that, at two and a half, so that the
+        // jitter of the timer is not taken for a silence, and two missing pings (three intervals) are.
         public const double SilenceIntervals = 2.5;
 
         // The newest ping is on the right edge; one ping = one column of width/(maxSamples-1).
@@ -132,7 +131,7 @@ namespace PingTool
                     double age = Math.Max(0, (now!.Value - stamps[at]).TotalSeconds / interval!.Value.TotalSeconds);
                     x = width - 1 - (float)(age * step);
                     // A long silence before this ping (the host was not measured then): no line across it.
-                    if (prev is GraphPoint before && at > 0 && stamps[at] - stamps[at - 1] > gap)
+                    if (prev is GraphPoint before && at > 0 && stamps[at] - stamps[at - 1] - TimeSpan.FromMilliseconds(Math.Max(0, v)) > gap)
                     {
                         if (!joined) dots.Add(before);
                         prev = null;
