@@ -584,8 +584,9 @@
          1.21.506 = the icon of the notification area shows the worst state of the targets, by shape and colour, and says how many are down when hovered (PIN472.5);
          1.21.507 = "Import profiles" also reads a list of targets (CSV or text: address, name, limits, service) and says which lines were left out and why (PIN472.8);
          1.21.508 = the summary of the graph for a screen reader says "last 12 ms, 95th percentile 23 ms" again, where the label of the dotted line had taken its place and it read "last 12 msp95 23" (PIN599.284);
-         1.21.509 = a target can have each router on its way followed during the whole run (loss, median, 95th percentile), in the route window and in the report, which say from which router on the loss is found (PIN599.1) -->
-    <Version>1.21.509</Version>
+         1.21.509 = a target can have each router on its way followed during the whole run (loss, median, 95th percentile), in the route window and in the report, which say from which router on the loss is found (PIN599.1);
+         1.21.510 = accessibility: readable buttons in every window, a visible label for the list of profiles, help texts and date boxes a screen reader can tell, slowdowns outlined on the timeline, hosts told apart in any high-contrast theme, the hour grid of the report kept when printed (PIN599.46, .58, .92, .108, .109, .113, .121, .138, .145, .164) -->
+    <Version>1.21.510</Version>
   </PropertyGroup>
 
   <ItemGroup>
