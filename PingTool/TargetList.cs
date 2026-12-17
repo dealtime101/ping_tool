@@ -28,8 +28,7 @@ namespace PingTool
         public static Result Parse(string text)
         {
             var result = new Result(new List<string>(), new Dictionary<string, TargetOptions>(TargetKey.Comparer), new List<string>());
-            // Tabs (copied from a spreadsheet), else semicolons (a spreadsheet set to French), else commas.
-            char separator = text.Contains('\t') ? '\t' : text.Contains(';') ? ';' : ',';
+            char separator = SeparatorOf(text.TrimStart((char)0xFEFF));
             bool first = true;
 
             foreach (var (fields, line, problem) in PingLogReader.Rows(text.TrimStart((char)0xFEFF), separator))
@@ -75,6 +74,22 @@ namespace PingTool
             }
 
             return result;
+        }
+
+        // Tabs (copied from a spreadsheet), semicolons (a spreadsheet set to French) or commas: the one the first line that has any uses most,
+        // not one met anywhere in the file (a ";" in a comment or in a quoted name separates nothing). The commas between the servers of
+        // #server= do not count. The same number of two of them: in that order.
+        private static char SeparatorOf(string text)
+        {
+            foreach (string line in text.Split('\r', '\n'))
+            {
+                if (line.TrimStart().StartsWith('#')) continue;
+                string bare = System.Text.RegularExpressions.Regex.Replace(line, "\"[^\"]*\"|#server=[0-9a-f.:,]*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                char best = "\t;,".MaxBy(s => bare.Count(c => c == s));
+                if (bare.Contains(best)) return best;
+            }
+
+            return ',';
         }
 
         // The profile a list becomes is named after its file.
