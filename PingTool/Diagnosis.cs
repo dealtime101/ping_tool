@@ -39,7 +39,7 @@ namespace PingTool
             return ReadFrom(nics.Select(nic => (Func<IReadOnlyList<(IPAddress, int)>>)(() => OneCard(nic))));
         }
 
-        private static IReadOnlyList<(IPAddress, int)> OneCard(System.Net.NetworkInformation.NetworkInterface nic)
+        private static List<(IPAddress, int)> OneCard(System.Net.NetworkInformation.NetworkInterface nic)
         {
             var found = new List<(IPAddress, int)>();
             if (nic.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up
