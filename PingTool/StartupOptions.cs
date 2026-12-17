@@ -43,8 +43,8 @@ namespace PingTool
             "  --headless         no window: probe for --duration, write --report, exit (exit code 0 = no incident, 1 = an outage or a slowdown outside the maintenance windows, 2 = error)\r\n" +
             "  --duration <t>     with --headless: how long to probe, 5s to 30d (30s, 10m, 8h, 2d)\r\n" +
             "  --report <file>    with --headless: where to write the HTML report at the end (refreshed every 10 minutes meanwhile)\r\n" +
-            "  --profile <name>   with --headless: probe the targets and use the settings of that saved profile (the targets given here still win)\r\n" +
             "                     {date} in the --report file name becomes the start time (yyyyMMdd-HHmm): one report per run of a scheduled task\r\n" +
+            "  --profile <name>   with --headless: probe the targets and use the settings of that saved profile (the targets given here still win)\r\n" +
             "  --hide <what>      with --report: hide from the reader of the report targets, ips, cards, computer (a comma list, or all); the key goes to the error output\r\n" +
             "  --send-summary     with --headless: at the end, send the summary and the name of the report file to the webhooks of settings.json (not the report itself)\r\n" +
             "  --diagnose         monitor the default gateway, the DNS servers and a few Internet references (to see where a fault is)\r\n" +

@@ -25,10 +25,11 @@ namespace PingTool
         }
 
         // The text as it is when `fits` says so, else its longest beginning that fits with an ellipsis, a character at a time (never half
-        // of one). "…" alone when not even a character and the ellipsis fit. A beginning shorter than two units is not offered.
+        // of one). A beginning shorter than two units is not offered. When none fits, "…" alone, WITHOUT asking `fits`: it can be wider
+        // than a very narrow room, and the caller that must never go over checks it.
         // `fits` is asked about O(log n) beginnings, not one per character: measuring a text is what costs (a GDI+ call), and the
         // legend of the graph does it at every paint. A longer beginning is never narrower, so the longest one that fits is found by
-        // halving; what is returned has always been checked.
+        // halving; a text or a beginning that is returned has always been checked.
         internal static string Ellipsize(string text, Func<string, bool> fits)
         {
             if (fits(text)) return text;

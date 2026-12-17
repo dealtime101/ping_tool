@@ -35,9 +35,6 @@ namespace PingTool
             }
         }
 
-        // What the end of the summary says of the report: where it is, or that it is not there. The writer of the command line catches its
-        // own errors (and says them on the error output), so the run does not know that the last write failed: the caller does, and a path
-        // given as "Report: ..." after a failure would send a script to a file that is not there (or is the one of an earlier checkpoint).
         // The report file of a run, made absolute NOW and tried at once: a relative path is relative to where the program was started (a
         // shortcut's folder, System32), and a path that cannot be written (a drive that is not there, a folder without the right, a name
         // that is a folder, a path too long) used to show itself at the first checkpoint, ten minutes into the run, or never until the end
@@ -69,6 +66,9 @@ namespace PingTool
             }
         }
 
+        // What the end of the summary says of the report: where it is, or that it is not there. The writer of the command line catches its
+        // own errors (and says them on the error output), so the run does not know that the last write failed: the caller does, and a path
+        // given as "Report: ..." after a failure would send a script to a file that is not there (or is the one of an earlier checkpoint).
         public static string ReportNote(string? reportPath, bool lastWriteFailed) =>
             reportPath is null ? "" : Loc.T(lastWriteFailed ? "hl.report.fail" : "hl.report", reportPath);
 
