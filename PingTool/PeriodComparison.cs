@@ -217,13 +217,13 @@ namespace PingTool
                 // A week has more outages than a night on the same line: what is compared is the figure for the time measured BEFORE, and the
                 // change is written per day when the two times are not alike.
                 double? scale = b.Measured > TimeSpan.Zero && a.Measured > TimeSpan.Zero ? b.Measured / a.Measured : null;
-                string Change(double x, double y, string unit, Func<double, string> show) => scale is null or (>= 0.9 and <= 1.1) ? Diff(x, y, unit)
+                string Change(double x, double y, Func<double, string> show) => scale is null or (>= 0.9 and <= 1.1) ? (y >= x ? "+" : "-") + show(Math.Abs(y - x))
                     : Loc.T("pc.perday", show(x / b.Measured.TotalDays), show(y / a.Measured.TotalDays));
                 Line("rp.outages", b.Availability.Outages.ToString(c), a.Availability.Outages.ToString(c), Verdict(b.Availability.Outages, a.Availability.Outages * scale, 0),
-                    Change(b.Availability.Outages, a.Availability.Outages, "", v => v.ToString("0.#", c)), true);
+                    Change(b.Availability.Outages, a.Availability.Outages, v => v.ToString("0.#", c)), true);
                 double downB = b.Availability.TotalDown.TotalSeconds, downA = a.Availability.TotalDown.TotalSeconds;
                 Line("rp.totaldown",Dur(b.Availability.TotalDown), Dur(a.Availability.TotalDown),
-                    Verdict(downB, downA * scale, 5), Change(downB, downA, " s", v => IncidentLog.FormatDuration(TimeSpan.FromSeconds(v))), true);
+                    Verdict(downB, downA * scale, 5), Change(downB, downA, v => IncidentLog.FormatDuration(TimeSpan.FromSeconds(v))), true);
                 Line("rp.longest",Dur(b.Availability.Longest), Dur(a.Availability.Longest),
                     Verdict(b.Availability.Longest?.TotalSeconds ?? 0, a.Availability.Longest?.TotalSeconds ?? 0, 5), "");
                 Line("rp.pingloss", N(b.LossPercent, " %"), N(a.LossPercent, " %"), Verdict(b.LossPercent, a.LossPercent, 0.5), Diff(b.LossPercent, a.LossPercent, points), true);
