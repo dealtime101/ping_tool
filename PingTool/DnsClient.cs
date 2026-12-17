@@ -27,7 +27,8 @@ namespace PingTool
         {
             byte[] id = new byte[2];
             Random.Shared.NextBytes(id);
-            byte[] query = BuildQuery(id, name, DnsExpect.Code(type));
+            ushort code = DnsExpect.Code(type);
+            byte[] query = BuildQuery(id, name, code);
 
             using var socket = new Socket(server.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
             await socket.ConnectAsync(server, Port, token);   // connected: replies from anyone else are dropped by the system
@@ -37,7 +38,7 @@ namespace PingTool
             while (true)
             {
                 int n = await socket.ReceiveAsync(buffer, token);
-                if (n >= 12 && buffer[0] == id[0] && buffer[1] == id[1]) return Parse(buffer, n);   // a stray datagram with another id is ignored
+                if (n >= 12 && buffer[0] == id[0] && buffer[1] == id[1]) return Parse(buffer, n, code);   // a stray datagram with another id is ignored
             }
         }
 
@@ -55,7 +56,8 @@ namespace PingTool
             return packet.ToArray();
         }
 
-        internal static Reply Parse(byte[] p, int n)
+        // Only the records of the type asked: an answer to A for an alias also holds the CNAME records that lead to the address.
+        internal static Reply Parse(byte[] p, int n, ushort asked)
         {
             int rcode = p[3] & 0x0F, questions = p[4] << 8 | p[5], answers = p[6] << 8 | p[7];
             int at = 12;
@@ -70,6 +72,7 @@ namespace PingTool
                 int data = at + 10;
                 at = data + length;
                 if (at > n) break;
+                if (type != asked) continue;
 
                 switch (type)
                 {

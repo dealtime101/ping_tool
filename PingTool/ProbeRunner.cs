@@ -238,12 +238,13 @@ namespace PingTool
         // value read after the answer is the one of that probe's own handshake; the two families never share an entry).
         internal static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Family, string Host), DateTime> FamilyCertEnds = new();
 
-        // The end date of the certificate this request was answered under, when the secure handshake took place.
+        // The end date of the certificate this request was answered under, when the secure handshake took place. The host is the request's
+        // own: after a redirect (#final=) it is not the one of the target.
         private static bool CertEndOf(HttpRequestMessage request, ProbeTarget t, out DateTime end)
         {
             if (request.Options.TryGetValue(CertificateEnd, out end)) return true;
             end = default;
-            return t.Family != 0 && t.Url is { Scheme: "https" } url && FamilyCertEnds.TryGetValue((t.Family, url.Host.ToLowerInvariant()), out end);
+            return t.Family != 0 && request.RequestUri is { Scheme: "https" } url && FamilyCertEnds.TryGetValue((t.Family, url.Host.ToLowerInvariant()), out end);
         }
 
         // "404 Not Found", and just "599" when the server gave no phrase (HTTP/2 has none on the wire, and a status the framework does not
@@ -338,6 +339,18 @@ namespace PingTool
             return null;
         }
 
+        // #final=: that host exactly ("example.com" is not "example.com.login.net"), and that path or something under it ("/home" is not
+        // "/homepage"). The port counts when the option names one.
+        internal static bool IsFinal(Uri reached, string final)
+        {
+            int cut = final.IndexOfAny(new[] { '/', '?' });
+            string host = cut < 0 ? final : final[..cut], path = cut < 0 ? "" : final[cut..], actual = reached.PathAndQuery;
+            if (path.StartsWith('?')) path = "/" + path;
+            if (!host.Equals(reached.Host, StringComparison.OrdinalIgnoreCase) && !host.Equals(reached.Authority, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!actual.StartsWith(path, StringComparison.OrdinalIgnoreCase)) return false;
+            return path.Length == 0 || actual.Length == path.Length || path[^1] is '/' or '?' or '&' || actual[path.Length] is '/' or '?' or '&';
+        }
+
         // The answer against what the target expects: transport problems never get here (they throw), so each failure below is
         // the page being wrong, with its own name (HTTP, Status, Final URL, Redirect, Content, JSON).
         private static async Task<ProbeOutcome> Judge(ProbeTarget t, HttpResponseMessage response, Uri? reached, long rtt, HttpRequestMessage request, CancellationToken token)
@@ -351,8 +364,7 @@ namespace PingTool
             else if (code >= 400)
                 return new ProbeOutcome(-1, new PingFailure("HTTP " + code, "The server answered " + StatusText(code, response.ReasonPhrase)), null);
 
-            if (t.FinalUrl is { } final && reached is not null
-                && !(reached.Host + reached.PathAndQuery).StartsWith(final, StringComparison.OrdinalIgnoreCase))
+            if (t.FinalUrl is { } final && reached is not null && !IsFinal(reached, final))
                 return new ProbeOutcome(-1, new PingFailure("Final URL", $"The page reached is {reached.Host}{reached.PathAndQuery}, not {final}: a login page or a captive portal does this"), null);
 
             byte[]? body = null;
@@ -547,7 +559,7 @@ namespace PingTool
         }
 
         // The last answer of each dns:// target with #change, to say when it is not the same.
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> LastAnswers = new();
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[][]> LastAnswers = new();
 
         // dns:// with options: every resolver is asked at once. A resolver that fails is a failure naming it (an error); resolvers that
         // answer differently are a notice, or a failure with #same (a CDN answers differently from place to place, which is no fault);
@@ -579,24 +591,39 @@ namespace PingTool
                 return new ProbeOutcome(-1, new PingFailure("Resolver", string.Join("; ", failed.Select(a => $"{a.Server}: {a.Error}")) +
                     (failed.Count < asked.Length ? $" ({asked.Length - failed.Count} of {asked.Length} resolvers answered)" : "")), null);
 
-            static string Set(IEnumerable<string> records) { var all = records.Order(StringComparer.Ordinal).ToList(); return string.Join(", ", all.Take(4)) + (all.Count > 4 ? $" (+{all.Count - 4})" : ""); }
-            var sets = asked.Select(a => (a.Server, Text: Set(a.Reply!.Records))).ToList();
+            // Whole answers are compared; a message gives 4 records of each, the ones that are not in every answer first.
+            static string Short(string[] records, HashSet<string> common)
+            {
+                var all = records.OrderBy(common.Contains).ThenBy(r => r, StringComparer.Ordinal).ToList();
+                return string.Join(", ", all.Take(4)) + (all.Count > 4 ? $" (+{all.Count - 4})" : "");
+            }
+            static HashSet<string> Common(IEnumerable<string[]> answers) => answers.Aggregate((a, b) => a.Intersect(b).ToArray()).ToHashSet();
+            static string Whole(IEnumerable<string[]> answers) => string.Join(" | ", answers.Select(r => string.Join(", ", r)).Distinct());
+
+            var sets = asked.Select(a => (a.Server, Records: a.Reply!.Records.Order(StringComparer.Ordinal).ToArray())).ToList();
             IPAddress? first = asked[0].Reply!.Records.Select(r => IPAddress.TryParse(r, out var ip) ? ip : null).FirstOrDefault(ip => ip is not null);
             long slowest = asked.Max(a => a.Ms);
 
             string? warning = null;
-            if (sets.Select(s => s.Text).Distinct().Count() > 1)
+            if (sets.Select(s => string.Join(", ", s.Records)).Distinct().Count() > 1)
             {
-                string detail = "the resolvers answer differently: " + string.Join("; ", sets.Select(s => $"{s.Server} gives {s.Text}"));
+                var common = Common(sets.Select(s => s.Records));
+                string detail = "the resolvers answer differently: " + string.Join("; ", sets.Select(s => $"{s.Server} gives {Short(s.Records, common)}"));
                 if (options.MustMatch) return new ProbeOutcome(-1, new PingFailure("Different", $"{t.Host} {options.Type}: {detail}"), first);
                 warning = $"{t.Host} {options.Type}: {detail}";
             }
 
             if (options.WatchChange)
             {
-                string key = t.Host + "|" + options.Type + "|" + string.Join(",", servers), now = string.Join(" | ", sets.Select(s => s.Text).Distinct());
-                if (LastAnswers.TryGetValue(key, out string? before) && before != now)
-                    warning = (warning is null ? "" : warning + ". ") + $"{t.Host} {options.Type}: the answer changed, from {before} to {now}";
+                string key = t.Host + "|" + options.Type + "|" + string.Join(",", servers);
+                string[][] now = sets.Select(s => s.Records).ToArray();
+                if (LastAnswers.TryGetValue(key, out string[][]? before) && Whole(before) != Whole(now))
+                {
+                    var common = Common(before.Concat(now));
+                    string Said(string[][] answers) => string.Join(" | ", answers.Select(r => Short(r, common)).Distinct());
+                    warning = (warning is null ? "" : warning + ". ") + $"{t.Host} {options.Type}: the answer changed, from {Said(before)} to {Said(now)}";
+                }
+
                 LastAnswers[key] = now;
             }
 
