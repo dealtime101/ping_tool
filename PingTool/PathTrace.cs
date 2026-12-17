@@ -195,7 +195,7 @@ namespace PingTool
 
         // One probe, whose failure to be sent comes back as a value (the other probes of the hop are waited for all the same). A Stop is not a
         // failure of the probe: it goes up as it is.
-        private static async Task<(HopReply? Reply, Exception? Error)> SendAsync(HopProbe probe, IPAddress target, int ttl, CancellationToken token)
+        internal static async Task<(HopReply? Reply, Exception? Error)> SendAsync(HopProbe probe, IPAddress target, int ttl, CancellationToken token)
         {
             try
             {

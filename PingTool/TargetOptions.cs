@@ -5,12 +5,13 @@ namespace PingTool
     // null = use the global value.
     // Service: the name of a service this target is one side of ("Webmail"). Targets that share it are diagnosed TOGETHER whatever their host
     // names (an alias, a CDN, a name for the port and another for the page), see ServiceDiagnosis; without it, the targets of one host name are.
-    internal sealed record TargetOptions(string? Label, int? SlowMs, int? LossPercent, int? DownAfter, string? Service = null)
+    // Route: every router on the way to this target is probed slowly during the run (see RouteWatch).
+    internal sealed record TargetOptions(string? Label, int? SlowMs, int? LossPercent, int? DownAfter, string? Service = null, bool Route = false)
     {
         public const int MaxLabelLength = 40;
         public const int MaxEntries = 100;
 
-        public bool IsEmpty => Label is null && SlowMs is null && LossPercent is null && DownAfter is null && Service is null;
+        public bool IsEmpty => Label is null && SlowMs is null && LossPercent is null && DownAfter is null && Service is null && !Route;
 
         // A name as the user typed it, cleaned the same way for a label and a service: invisible format characters out, trimmed, no control
         // character, cut to MaxLabelLength; null when nothing is left.
@@ -33,7 +34,7 @@ namespace PingTool
                 o.SlowMs is int s ? Limits.Clamp(s, Limits.DegradedLatencyMs) : null,
                 o.LossPercent is int l ? Limits.Clamp(l, Limits.DegradedLossPercent) : null,
                 o.DownAfter is int d ? Limits.Clamp(d, Limits.DownAfter) : null,
-                CleanName(o.Service));
+                CleanName(o.Service), o.Route);
             return clean.IsEmpty ? null : clean;
         }
 

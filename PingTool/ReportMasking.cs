@@ -77,6 +77,7 @@ namespace PingTool
                 IpText = masking.Targets ? Scrubber.NoIp(x.IpText) : s.Text(x.IpText),
                 Notice = x.Notice is null ? null : s.Text(x.Notice),
                 Service = x.Service is null ? null : s.Text(x.Service),
+                Route = x.Route is null ? null : x.Route with { Hops = x.Route.Hops.Select(h => h with { Who = s.Text(h.Who) }).ToList() },
             }).ToList();
 
             var incidents = d.Incidents.Select(i => new Incident
@@ -163,6 +164,7 @@ namespace PingTool
                     // The address a name resolved to says as much as the name: it goes under the same pseudonym.
                     int space = x.IpText.LastIndexOf(' ');
                     if (space >= 0 && IPAddress.TryParse(x.IpText[(space + 1)..], out var resolved)) Add(resolved.ToString(), name);
+                    if (x.Route is not null) Add(x.Route.Target.ToString(), name);
                     key.Add(name + " = " + x.Address + (string.IsNullOrWhiteSpace(x.Label) ? "" : " (" + x.Label.Trim() + ")"));
                 }
 

@@ -220,7 +220,7 @@ namespace PingTool
                 try
                 {
                     result = HeadlessRunner.RunAsync(hosts, settings, o.Duration!.Value, Probe, WriteReport, alert: webhooks is null ? null : webhooks.Send,
-                        stop: interrupted.Token).GetAwaiter().GetResult();
+                        hopProbe: PingHopProbe.Create(RouteWatch.TimeoutMs), stop: interrupted.Token).GetAwaiter().GetResult();
                 }
                 finally
                 {

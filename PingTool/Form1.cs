@@ -1145,6 +1145,9 @@ namespace PingTool
         // would stay on "Running" with nothing being measured.
         private async Task StartPinging(HostSession session, CancellationToken token)
         {
+            // The route is followed for as long as the host is pinged, and no longer: a loop that ends by itself cancels nothing else.
+            using var pinged = CancellationTokenSource.CreateLinkedTokenSource(token);
+            var route = session.WatchRouteAsync(PingHopProbe.Create(RouteWatch.TimeoutMs), pinged.Token);
             try
             {
                 await PingLoop(session, token);
@@ -1158,6 +1161,11 @@ namespace PingTool
                 // After Stop the screen is not touched (as for a reply that lands late): with a quick Stop then Start, the failure of the OLD
                 // loop would be counted as a ping of the NEW run.
                 if (!token.IsCancellationRequested) UpdatePingUI(session, -1, token, PingFailure.From(ex));
+            }
+            finally
+            {
+                await pinged.CancelAsync();
+                await route;   // never throws
             }
         }
 
@@ -1309,7 +1317,7 @@ namespace PingTool
                 run.DegradedLatencyMs, run.DegradedLossPercent,
                 sessions.Select(s => new HostReport(s.Address, s.IpText, s.Monitor.State, s.Stats.Sent, s.Stats.Lost,
                     s.Stats.LossPercent, s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
-                    s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service)).ToList(),
+                    s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures())).ToList(),
                 Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
                 incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos);
 

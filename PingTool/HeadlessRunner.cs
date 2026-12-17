@@ -81,9 +81,10 @@ namespace PingTool
         // addresses: what to probe. Limits, interval, timeout and names come from `settings`. probe: the probe itself (injected: tests do not
         // touch the network). checkpoint: called with a fresh report every `checkpointEvery` and at the very end (so that a process killed
         // in the night leaves a report that is at most that old). alert: each state change, as the window would raise it.
+        // hopProbe: follows the route of the targets that ask for it (TargetOptions.Route); null = no route is followed.
         public static async Task<HeadlessResult> RunAsync(IReadOnlyList<string> addresses, Settings settings, TimeSpan duration, ProbeFunc probe,
             Action<ReportData>? checkpoint = null, TimeSpan? checkpointEvery = null, Action<WebhookEvent>? alert = null,
-            Func<DateTimeOffset>? clock = null, CancellationToken stop = default)
+            Func<DateTimeOffset>? clock = null, HopProbe? hopProbe = null, CancellationToken stop = default)
         {
             clock ??= () => DateTimeOffset.Now;
             // The same ceiling as the command line (30 days). Past it, or below zero, the timer of the run would throw its own raw
@@ -130,7 +131,7 @@ namespace PingTool
                         settings.DegradedLatencyMs, settings.DegradedLossPercent,
                         sessions.Select(s => new HostReport(s.Address, s.IpText, s.Monitor.State, s.Stats.Sent, s.Stats.Lost, s.Stats.LossPercent,
                             s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
-                            s.Options?.Label, s.Options is null ? null : TargetOptions.DescribeLimits(s.Options), s.Notice, s.Mos, s.Options?.Service)).ToList(),
+                            s.Options?.Label, s.Options is null ? null : TargetOptions.DescribeLimits(s.Options), s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures())).ToList(),
                         Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()), incidents.Summary(now), incidents.Incidents.Select(i => i.Snapshot()).ToList(), DownAfter: settings.DownAfter, DegradedMos: settings.DegradedMos);
             }
 
@@ -236,6 +237,7 @@ namespace PingTool
             }
 
             var loops = targets.Select((t, i) => Loop(sessions[i], t.Target)).ToList();
+            if (hopProbe is not null) loops.AddRange(sessions.Select(s => s.WatchRouteAsync(hopProbe, run.Token, gate)));
             loops.Add(Checkpoints());
             await Task.WhenAll(loops);
 

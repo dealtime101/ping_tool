@@ -15,7 +15,9 @@ namespace PingTool
         // The voice quality (MOS) of the last RecentStats.Window pings, as the window shows it; null with no reply.
         double? Mos = null,
         // The service the user declared for the target, when there is one (named in the diagnosis lines: see ServiceDiagnosis).
-        string? Service = null);
+        string? Service = null,
+        // Each router on the way, when the target was followed hop by hop (see RouteWatch).
+        RouteFigures? Route = null);
 
     // The probe settings a run was STARTED with: the boxes can be changed after Stop, and a report must describe the measures it holds.
     internal sealed record RunSettings(int IntervalMs, int TimeoutMs, int PacketSize, int DegradedLatencyMs, int DegradedLossPercent, int DownAfter, double DegradedMos = 0);
@@ -217,6 +219,25 @@ namespace PingTool
                     string lossHours = Availability.LossHoursText(grid);
                     h.AppendLine(c, $"<details><summary>{H("rp.hours.text", Who(x))}</summary><p>{(lossHours.Length == 0 ? L("rp.hours.none") : E(lossHours))}</p></details>");
                 }
+            }
+
+            // Where the loss begins, for the targets followed hop by hop.
+            var routes = d.Hosts.Where(x => x.Route is not null).ToList();
+            if (routes.Count > 0)
+            {
+                h.AppendLine(c, $"<h2>{L("rw.title")}</h2>");
+                foreach (var x in routes)
+                {
+                    h.AppendLine(c, $"<p><b>{Who(x)}</b> <small>{L("rw.head", T(x.Route!.Since))}</small></p>");
+                    h.AppendLine("<table>" + Th("rw.hop", "rp.address", "rp.sent", "rp.losspct", "rw.median", "rw.p95"));
+                    foreach (var hop in x.Route.Hops)
+                        h.AppendLine(c, $"<tr><td class=\"n\">{hop.Ttl}</td><td>{E(hop.Who)}</td><td class=\"n\">{hop.Sent}</td><td class=\"n\">{E(RouteFigures.Loss(hop, c))}</td>"
+                            + $"<td class=\"n\">{RouteFigures.Ms(hop.Median, c)}</td><td class=\"n\">{RouteFigures.Ms(hop.P95, c)}</td></tr>");
+                    h.AppendLine("</table>");
+                    h.AppendLine(c, $"<p>{E(x.Route.Verdict(c))}</p>");
+                }
+
+                h.AppendLine(c, $"<p><small>{L("rw.note")}</small></p>");
             }
 
             h.AppendLine(c, $"<h2>{L("rp.incidents")}</h2>");

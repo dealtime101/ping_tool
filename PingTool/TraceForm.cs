@@ -114,6 +114,8 @@ namespace PingTool
                 // Against the route seen while the host was healthy, when this run has one.
                 var notes = PathCapture.Compare(session.BaselinePath, path);
                 string text = path.Describe() + (notes.Count > 0 ? "\n\n" + string.Join("\n", notes) : "");
+                // What each router did since Start, when the target is followed hop by hop (see RouteWatch).
+                if (session.Route?.Figures() is { } figures) text += "\n\n" + figures.Describe(System.Globalization.CultureInfo.CurrentCulture);
                 // A multi-line TextBox only breaks lines on CR LF: a bare LF would run the hops together. Put in the box the way the progress
                 // is: a reader at the end follows the text down to the notes of the comparison, one who scrolled up or selected something
                 // to copy keeps the selection and the line at the top (setting Text alone sends both back to the start).

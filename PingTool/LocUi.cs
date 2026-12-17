@@ -214,8 +214,9 @@ namespace PingTool
             ["ui.to.loss"] = ("&Loss at least (%)", "&Perte d'au moins (%)"),
             ["ui.to.down"] = ("&Down after (failures)", "Panne ap&rès (échecs)"),
             ["ui.to.own.an"] = ("{0}: own value", "{0} : valeur propre"),
-            ["ui.to.help"] = ("The name and the service change at once. The limits apply from the next Start: the run in progress keeps the ones it began with.",
-                "Le nom et le service changent tout de suite. Les limites s'appliquent au prochain Démarrer : l'exécution en cours garde celles qu'elle avait au début."),
+            ["ui.to.route"] = ("&Follow each router on the way (a probe every 10 s)", "&Suivre chaque routeur du chemin (une sonde par 10 s)"),
+            ["ui.to.help"] = ("The name and the service change at once. The limits and the route apply from the next Start: the run in progress keeps what it began with.",
+                "Le nom et le service changent tout de suite. Les limites et le suivi du chemin s'appliquent au prochain Démarrer : l'exécution en cours garde ceux du début."),
             ["ui.to.help.an"] = ("When the limits apply", "Quand les limites s'appliquent"),
 
             // ---- Schedule a measurement

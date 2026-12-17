@@ -98,6 +98,20 @@ namespace PingTool
             BaselineRequested = false;
             baselineFailures = 0;
             pendingCapture = null;
+            Route = null;
+        }
+
+        // The route followed hop by hop during this run, when the option of the target is on (see RouteWatch); kept after Stop, for the report.
+        public RouteWatch? Route { get; private set; }
+
+        // Until `token` is cancelled; done at once without the option. gate: what the caller locks to change the session, when it does not
+        // run on the window's thread.
+        public Task WatchRouteAsync(HopProbe probe, CancellationToken token, object? gate = null)
+        {
+            if (Options?.Route != true) return Task.CompletedTask;
+            gate ??= new object();
+            Route = new RouteWatch();
+            return Route.RunAsync(() => { lock (gate) return new RouteWatch.Look(Ip, Last >= 0, BaselinePath); }, probe, RouteWatch.Every, token);
         }
 
         // The route to this host while it was healthy, to compare with the one at an outage.

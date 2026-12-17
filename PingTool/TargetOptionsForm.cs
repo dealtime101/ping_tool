@@ -17,7 +17,7 @@ namespace PingTool
             AutoScaleMode = AutoScaleMode.Dpi;
 
             Text = Loc.T("ui.to.title");
-            ClientSize = new Size(380, 330);
+            ClientSize = new Size(380, 360);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -33,8 +33,8 @@ namespace PingTool
             // The & makes the next letter an access key. Two kinds, and they do not do the same: Alt+N (name) and Alt+V (service) belong to
             // a LABEL, which takes the focus to the box that follows it; Alt+S, Alt+L and Alt+D (the three limits) belong to the CHECK BOX
             // "own value" of the row (see Row), so the key ticks or unticks it, which enables the number beside it (the own value is kept in
-            // memory while unticked, so pressing it twice loses nothing). Five different letters, so that no key means two things (in
-            // each language: the French ones are N, V, L, P and R).
+            // memory while unticked, so pressing it twice loses nothing); Alt+F ticks or unticks the route. Six different letters, so that no
+            // key means two things (in each language: the French ones are N, V, L, P, R and S).
             Controls.Add(new Label { Text = Loc.T("ui.to.name"), ForeColor = Color.White, AutoSize = true, Location = new Point(12, 36) });
             label = new TextBox
             {
@@ -60,16 +60,19 @@ namespace PingTool
                 Row(2, Loc.T("ui.to.down"), Limits.DownAfter, current?.DownAfter, globalDown),
             };
 
+            var route = new CheckBox { Text = Loc.T("ui.to.route"), ForeColor = Color.White, AutoSize = true, Location = new Point(12, 234), Checked = current?.Route == true };
+            Controls.Add(route);
+
             // Said where the limits are, not only in the code: a limit changed during a run shows no change, and looks as if it was not saved.
             Controls.Add(new Label
             {
                 Text = Loc.T("ui.to.help"),
-                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 234), Size = new Size(356, 48),
+                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 262), Size = new Size(356, 50),
                 AccessibleName = Loc.T("ui.to.help.an"),
             });
 
-            var ok = new Button { Text = Loc.T("ui.ok"), DialogResult = DialogResult.OK, Location = new Point(190, 290), Size = new Size(84, 28) };
-            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(284, 290), Size = new Size(84, 28) };
+            var ok = new Button { Text = Loc.T("ui.ok"), DialogResult = DialogResult.OK, Location = new Point(190, 320), Size = new Size(84, 28) };
+            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(284, 320), Size = new Size(84, 28) };
             AcceptButton = ok;
             CancelButton = cancel;
             Controls.Add(ok);
@@ -79,7 +82,7 @@ namespace PingTool
                 limits[0].Own.Checked ? (int)limits[0].Value.Value : null,
                 limits[1].Own.Checked ? (int)limits[1].Value.Value : null,
                 limits[2].Own.Checked ? (int)limits[2].Value.Value : null,
-                service.Text));
+                service.Text, route.Checked));
         }
 
         // One limit: "own value" box + the number (greyed and showing the global value while unticked).

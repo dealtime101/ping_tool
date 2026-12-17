@@ -135,6 +135,23 @@ namespace PingTool
                 "Le saut {0} ({1}) était muet quand tout allait bien et répond maintenant (un routeur qui limite le débit de ses réponses fait cela aussi : cela seul ne montre pas que la route a changé)."),
             ["pa.differs"] = ("Hop {0} ({1}) {2} when healthy and {3} now.", "Le saut {0} ({1}) {2} quand tout allait bien et {3} maintenant."),
 
+            // ---- the route followed hop by hop (RouteWatch)
+            ["rw.title"] = ("Each router on the way", "Chaque routeur du chemin"),
+            ["rw.head"] = ("Followed since {0}, one probe per router every 10 seconds", "Suivi depuis {0}, une sonde par routeur toutes les 10 secondes"),
+            ["rw.hop"] = ("Hop", "Saut"),
+            ["rw.median"] = ("Median (ms)", "Médiane (ms)"),
+            ["rw.p95"] = ("95th percentile (ms)", "95e centile (ms)"),
+            ["rw.notarget"] = ("The target does not answer these probes: the loss of a router cannot be checked against that of the target, so no router is pointed at.",
+                "La cible ne répond pas à ces sondes : la perte d'un routeur ne peut pas être vérifiée sur celle de la cible, donc aucun routeur n'est désigné."),
+            ["rw.few"] = ("Too early to say where a loss begins: {0} probes sent to the target, {1} are needed.", "Trop tôt pour dire où commence une perte : {0} sonde(s) envoyée(s) à la cible, il en faut {1}."),
+            ["rw.none"] = ("No notable loss reaches the target.", "Aucune perte notable n'arrive jusqu'à la cible."),
+            ["rw.from"] = ("The target loses {2}% of these probes, and the loss is there from hop {0} ({1}) on. Hop {3} ({4}) does not show it: look between these two.",
+                "La cible perd {2} % de ces sondes, et la perte est là dès le saut {0} ({1}). Le saut {3} ({4}) ne la montre pas : chercher entre ces deux-là."),
+            ["rw.from.first"] = ("The target loses {2}% of these probes, and the loss is there from hop {0} ({1}) on, with no healthy router before it: look between this PC and that router.",
+                "La cible perd {2} % de ces sondes, et la perte est là dès le saut {0} ({1}), sans routeur sain avant lui : chercher entre ce PC et ce routeur."),
+            ["rw.note"] = ("A router that loses replies while the target does not is only limiting its own replies: it is not a fault. \"-\" = a router that never answers, which many do. This is a hint, not a proof: the replies may come back by another way.",
+                "Un routeur qui perd des réponses alors que la cible n'en perd pas ne fait que limiter ses propres réponses : ce n'est pas une panne. « - » = un routeur qui ne répond jamais, ce qui est courant. C'est un indice, pas une preuve : les réponses peuvent revenir par un autre chemin."),
+
             // ---- changes of this PC's network. ReportMasking finds the names of the cards and of the Wi-Fi networks again in these sentences, in
             // both languages: a change of their wording (the words around the name, the straight quotes) has to be made there too.
             ["nw.connected"] = ("{0} connected ({1}, {2} {3})", "{0} connectée ({1}, {2} {3})"),
