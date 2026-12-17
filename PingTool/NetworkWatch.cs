@@ -64,7 +64,11 @@ namespace PingTool
     }
 
     // One network card that is up, as far as the events need it. Addresses = its IPv4 addresses, sorted, joined.
-    internal sealed record NicState(string Name, string Addresses, string Gateway);
+    // Id = what Windows knows the card by, whatever the user calls it: a card that is renamed is still the same card.
+    internal sealed record NicState(string Name, string Addresses, string Gateway, string? Id = null)
+    {
+        public string Key => Id ?? Name;
+    }
 
     internal static class NetworkWatch
     {
@@ -143,7 +147,7 @@ namespace PingTool
                     .Where(a => a.AddressFamily == AddressFamily.InterNetwork).Select(a => a.ToString()).OrderBy(a => a, StringComparer.Ordinal).ToList();
                 if (addresses.Count == 0) continue;
 
-                states.Add(new NicState(nic.Name, string.Join(", ", addresses), GatewaysText(props.GatewayAddresses.Select(g => g.Address))));
+                states.Add(new NicState(nic.Name, string.Join(", ", addresses), GatewaysText(props.GatewayAddresses.Select(g => g.Address)), nic.Id));
             }
 
             return states;
@@ -158,16 +162,17 @@ namespace PingTool
         // null when nothing that matters changed; otherwise one line saying what.
         public static string? Describe(IReadOnlyList<NicState> before, IReadOnlyList<NicState> after)
         {
-            var b = before.GroupBy(n => n.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-            var a = after.GroupBy(n => n.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var b = before.GroupBy(n => n.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var a = after.GroupBy(n => n.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
             static string Gw(string g) => g.Length == 0 ? Loc.T("nw.gw.none") : g;
             // "gateway 192.168.1.1", "gateways 192.168.1.1, 10.0.0.1": the word follows how many there are (on either side of a change).
             static string Word(params string[] gateways) => Loc.T(gateways.Any(g => g.Contains(", ", StringComparison.Ordinal)) ? "nw.gw.many" : "nw.gw.one");
             var parts = new List<string>();
-            foreach (string name in b.Keys.Union(a.Keys).OrderBy(n => n, StringComparer.Ordinal))
+            foreach (string key in b.Keys.Union(a.Keys).OrderBy(k => (a.GetValueOrDefault(k) ?? b[k]).Name, StringComparer.Ordinal))
             {
-                bool had = b.TryGetValue(name, out var was), has = a.TryGetValue(name, out var now);
+                bool had = b.TryGetValue(key, out var was), has = a.TryGetValue(key, out var now);
+                string name = (now ?? was)!.Name;   // the name it has now
                 if (!had) parts.Add(Loc.T("nw.connected", name, now!.Addresses, Word(now.Gateway), Gw(now.Gateway)));
                 else if (!has) parts.Add(Loc.T("nw.disconnected", name));
                 else if (was!.Addresses != now!.Addresses || was.Gateway != now.Gateway)
