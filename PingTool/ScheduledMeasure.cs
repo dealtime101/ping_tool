@@ -37,9 +37,22 @@ namespace PingTool
             return sb.ToString();
         }
 
-        // In whole hours when it is, else minutes: the units StartupOptions.TryParseDuration reads back.
-        public static string FormatDuration(TimeSpan d) =>
-            d.TotalMinutes % 60 == 0 ? ((int)d.TotalHours).ToString(CultureInfo.InvariantCulture) + "h" : ((int)d.TotalMinutes).ToString(CultureInfo.InvariantCulture) + "m";
+        // In whole hours when it is, else minutes: the units StartupOptions.TryParseDuration reads back. Rounded up to the minute: "0m" is
+        // refused by the run, and a campaign is not cut short.
+        public static string FormatDuration(TimeSpan d)
+        {
+            long minutes = Math.Max(1, (long)Math.Ceiling(d.TotalMinutes));
+            return minutes % 60 == 0 ? (minutes / 60).ToString(CultureInfo.InvariantCulture) + "h" : minutes.ToString(CultureInfo.InvariantCulture) + "m";
+        }
+
+        // The hours between two starts that follow each other, at the least: 24 with every day ticked, 168 with one. A run that lasts that long
+        // is still going at the next start, which the Task Scheduler then skips.
+        public static int HoursBetweenStarts(IReadOnlyCollection<DayOfWeek> days)
+        {
+            for (int gap = 1; gap < 7; gap++)
+                if (days.Any(d => days.Contains((DayOfWeek)(((int)d + gap) % 7)))) return gap * 24;
+            return 168;
+        }
 
         // The arguments of `schtasks /Create`, one per item (no shell quoting to get wrong): the days are the ones ticked, every day being a
         // daily task. Null with the reason when the task cannot be made as asked.

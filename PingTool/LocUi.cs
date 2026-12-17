@@ -250,7 +250,8 @@ namespace PingTool
                 "La tâche s'exécute quand vous êtes connecté, sans fenêtre ; elle écrit pingtool-<date>.html dans ce dossier et son code de sortie dit si un incident a été vu. Supprimez-la plus tard dans le Planificateur de tâches (dossier PingTool). Les cibles sont celles qui sont enregistrées quand vous cliquez sur Créer."),
             ["ui.sc.create"] = ("Create", "Créer"),
             ["ui.sc.folder.bad"] = ("Give the full path of a folder for the reports, for example C:\\PingTool\\reports.", "Donnez le chemin complet d'un dossier pour les rapports, par exemple C:\\PingTool\\reports."),
-            ["ui.sc.created"] = ("The task was created in the Task Scheduler (folder PingTool).\r\n\r\n{0}", "La tâche a été créée dans le Planificateur de tâches (dossier PingTool).\r\n\r\n{0}"),
+            ["ui.sc.overlap"] = ("With these days, a run starts {0} hours after another at the least. One that is still going then makes the Task Scheduler skip the next: measure for {1} hours at most, or tick fewer days.", "Avec ces jours, une mesure commence au plus tôt {0} heures après une autre. Si la première n'est pas finie, le Planificateur de tâches saute la suivante : mesurez pendant {1} heures au plus, ou cochez moins de jours."),
+            ["ui.sc.created"] =("The task was created in the Task Scheduler (folder PingTool).\r\n\r\n{0}", "La tâche a été créée dans le Planificateur de tâches (dossier PingTool).\r\n\r\n{0}"),
             ["ui.sc.notcreated"] = ("The task could not be created.\r\n\r\n{0}", "La tâche n'a pas pu être créée.\r\n\r\n{0}"),
 
             // ---- Save the report (what to hide)

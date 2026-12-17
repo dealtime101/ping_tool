@@ -96,6 +96,12 @@ namespace PingTool
             var chosen = Enumerable.Range(0, 7).Where(d => days[d].Checked).Select(d => (DayOfWeek)d).ToList();
             var args = ScheduledMeasure.CreateArguments(name.Text, command, time.Value.TimeOfDay, chosen, out string error);
             if (args is null) { MessageBox.Show(this, error, "PingTool"); return; }
+            int between = ScheduledMeasure.HoursBetweenStarts(chosen);
+            if (hours.Value >= between)
+            {
+                MessageBox.Show(this, Loc.T("ui.sc.overlap", between, between - 1), "PingTool");
+                return;
+            }
 
             var (ok, text) = ScheduledMeasure.Run(args);
             MessageBox.Show(this, Loc.T(ok ? "ui.sc.created" : "ui.sc.notcreated", text),
