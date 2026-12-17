@@ -43,6 +43,7 @@ namespace PingTool
 
             int dash = range.IndexOf('-', StringComparison.Ordinal);
             if (dash <= 0 || !TryTime(range[..dash], out from) || !TryTime(range[(dash + 1)..], out to) || from == to) return false;
+            if (from.Days > 0) return false;   // 24:00 only ends a day: no moment is after it, so a window that starts there would lose its evening
 
             if (dayPart.Length == 0)
             {
