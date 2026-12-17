@@ -28,7 +28,7 @@ namespace PingTool
             Controls.Add(new Label
             {
                 Text = Loc.T("ui.mask.intro"),
-                ForeColor = Color.White, AutoSize = false, Location = new Point(12, 10), Size = new Size(396, 62), AccessibleName = Loc.T("ui.mask.intro.an"),
+                ForeColor = Color.White, AutoSize = false, Location = new Point(12, 10), Size = new Size(396, 62),
             });
 
             targets = Box(Loc.T("ui.mask.targets"), 82);
@@ -40,7 +40,7 @@ namespace PingTool
             Controls.Add(new Label
             {
                 Text = Loc.T("ui.mask.key"),
-                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 230), Size = new Size(396, 34), AccessibleName = Loc.T("ui.mask.key.an"),
+                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 230), Size = new Size(396, 34),
             });
 
             var ok = new Button { Text = Loc.T("ui.mask.save"), DialogResult = DialogResult.OK, Location = new Point(230, 266), Size = new Size(84, 28), UseVisualStyleBackColor = true };

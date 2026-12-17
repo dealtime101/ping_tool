@@ -67,9 +67,7 @@ namespace PingTool
             Controls.Add(new Label
             {
                 Text = Loc.T("ui.to.help"),
-                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 262), Size = new Size(356, 50),
-                AccessibleName = Loc.T("ui.to.help.an"),
-            });
+                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 262), Size = new Size(356, 50),            });
 
             var ok = new Button { Text = Loc.T("ui.ok"), DialogResult = DialogResult.OK, Location = new Point(190, 320), Size = new Size(84, 28), UseVisualStyleBackColor = true };
             var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(284, 320), Size = new Size(84, 28), UseVisualStyleBackColor = true };
