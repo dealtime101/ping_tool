@@ -1257,11 +1257,14 @@ namespace PingTool
             incidents.Observe(DateTimeOffset.Now, session.Address, ping, session.LastFailure, change,
                 session.Monitor.WindowLossPercent, session.Monitor.WindowAvgMs);
             if (change != HostChange.None) UpdateIncidentButton();
+            // In a maintenance window the incident is recorded (marked planned) but nobody is told, until it ends (see Due). The windows are
+            // those read from settings.json when PingTool started.
+            var due = session.Due(maintenance.IsActive(DateTimeOffset.Now));
             // The outage the host just came back from, already closed by Observe above.
-            TimeSpan? outage = change == HostChange.Up
+            TimeSpan? outage = due == HostChange.Up
                 ? incidents.Incidents.LastOrDefault(i => i.Host == session.Address && i.Kind == IncidentKind.Outage)?.Duration(DateTimeOffset.Now)
                 : null;
-            Alert(session, change, outage);
+            Alert(session, due, outage);
 
             // Where do the answers stop? Trace the route the moment an outage is declared, and once
             // while the host is healthy, so the two can be compared.
@@ -1671,9 +1674,6 @@ namespace PingTool
         private void Alert(HostSession session, HostChange change, TimeSpan? outage)
         {
             if (closing || change == HostChange.None || !chkAlert.Checked) return;
-            // In a maintenance window the incident is recorded (marked planned) but nobody is told. The windows are those read from
-            // settings.json when PingTool started.
-            if (maintenance.IsActive(DateTimeOffset.Now)) return;
 
             var monitor = session.Monitor;
             string text = AlertMessage.For(session.DisplayName, change, monitor.WindowLossPercent, monitor.WindowAvgMs, outage, monitor.Voice);

@@ -168,13 +168,14 @@ namespace PingTool
                         session.Notice = warning;
                         var change = session.Monitor.Update(ping);
                         incidents.Observe(now, session.Address, ping, session.LastFailure, change, session.Monitor.WindowLossPercent, session.Monitor.WindowAvgMs);
-                        // In a maintenance window the incident is recorded (marked planned) but nobody is told.
-                        if (change != HostChange.None && alert is not null && !maintenance.IsActive(now))
+                        // In a maintenance window the incident is recorded (marked planned) but nobody is told, until it ends (see Due).
+                        var due = session.Due(maintenance.IsActive(now));
+                        if (due != HostChange.None && alert is not null)
                         {
-                            TimeSpan? outage = change == HostChange.Up
+                            TimeSpan? outage = due == HostChange.Up
                                 ? incidents.Incidents.LastOrDefault(i => i.Host == session.Address && i.Kind == IncidentKind.Outage)?.Duration(now) : null;
-                            toRaise = new WebhookEvent(session.Address, change,
-                                AlertMessage.For(session.DisplayName, change, session.Monitor.WindowLossPercent, session.Monitor.WindowAvgMs, outage, session.Monitor.Voice), outage, now);
+                            toRaise = new WebhookEvent(session.Address, due,
+                                AlertMessage.For(session.DisplayName, due, session.Monitor.WindowLossPercent, session.Monitor.WindowAvgMs, outage, session.Monitor.Voice), outage, now);
                         }
                     }
 

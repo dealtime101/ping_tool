@@ -82,8 +82,28 @@ namespace PingTool
         // A baseline trace of an earlier run that failed says nothing about this run's tries.
         public bool BaselineFailed(int epoch) => epoch == Epoch && BaselineFailed();
 
+        // The state the user has been told. What changes in a maintenance window is not told, and what is still different when the window
+        // ends is told then: an outage that began in the window and goes on after it is not left unsaid for ever.
+        private HostState told = HostState.Up;
+
+        // The change to alert about after a ping, None when the user knows the state already or must not be told now.
+        public HostChange Due(bool maintenance)
+        {
+            var now = Monitor.State;
+            if (maintenance || now == told) return HostChange.None;
+            var before = told;
+            told = now;
+            return now switch
+            {
+                HostState.Down => HostChange.Down,
+                HostState.Degraded => HostChange.Degraded,
+                _ => before == HostState.Down ? HostChange.Up : HostChange.Recovered,
+            };
+        }
+
         public void Reset()
         {
+            told = HostState.Up;
             Epoch++;
             Stats.Reset();
             Monitor.Reset();
