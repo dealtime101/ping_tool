@@ -126,6 +126,7 @@ namespace PingTool
             int v = rune.Value, b = before.Value;
             if (v is 0xFE0E or 0xFE0F)
             {
+                if (b == 0x2139) return true;   // the information sign ("ℹ️"): the one emoji Unicode files under letters
                 var category = Rune.GetUnicodeCategory(before);
                 if (category is UnicodeCategory.OtherSymbol or UnicodeCategory.MathSymbol or UnicodeCategory.CurrencySymbol or UnicodeCategory.ModifierSymbol
                     or UnicodeCategory.OtherPunctuation or UnicodeCategory.DashPunctuation) return true;
