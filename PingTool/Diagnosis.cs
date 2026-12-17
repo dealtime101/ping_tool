@@ -245,7 +245,9 @@ namespace PingTool
             // counting it as Internet would blame the router or the link for a device that may be off. Without an address for
             // every target the local / Internet reading is not made, and the general sentence below is used.
             bool allKnown = targets.All(t => t.Ip is not null);
-            if (allKnown && local.Count > 0 && remote.Count > 0)
+            // Nor when a routed target is down or slow: the sentence would only speak of the two sides and leave that one out.
+            bool routedFine = targets.All(t => !IsRouted(t) || t.State == HostState.Up);
+            if (allKnown && routedFine && local.Count > 0 && remote.Count > 0)
             {
                 // The number follows the targets, as everywhere else in this file: one router is "the local target", not "the local ones".
                 // The ones that "answer" may be slow or losing packets: that is said too, or the sentence would blame one side only.
