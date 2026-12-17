@@ -14,12 +14,13 @@ namespace PingTool
         public const string SettingsName = "probe-settings.txt";
 
         // Writes the report where the person chose. `zip` = the archive; the extension follows the choice (a name typed as .html with the
-        // archive filter picked would otherwise hold a zip under an .html name). Returns the path written.
+        // archive filter picked would otherwise hold a zip under an .html name). Only an extension of a report is replaced: the end of
+        // "report 192.168.1.10" or "report v1.2" is part of the name. Returns the path written.
         public static string Save(string path, bool zip, ReportData masked, IEnumerable<LogEntry> entries, long dropped = 0)
         {
             string wanted = zip ? ".zip" : ".html";
             if (!string.Equals(Path.GetExtension(path), wanted, StringComparison.OrdinalIgnoreCase))
-                path = Path.GetExtension(path).Length == 0 ? path + wanted : Path.ChangeExtension(path, wanted);
+                path = Path.GetExtension(path).ToLowerInvariant() is ".html" or ".htm" or ".zip" ? Path.ChangeExtension(path, wanted) : path + wanted;
 
             // Whole or not at all: an earlier report under that name is not emptied before the new one is complete.
             if (zip) AtomicFile.Write(path, file => Write(file, masked, entries, dropped));
