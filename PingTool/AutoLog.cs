@@ -157,11 +157,11 @@ namespace PingTool
         public DateTimeOffset? DroppedTo { get; private set; }
 
         // The gaps themselves: a folder blocked, repaired, blocked again leaves two, and what was written in between is on the disk. A drop
-        // that follows the previous one with nothing written between them goes on the same gap. Written under `queue` (by Add and by
+        // of the pings that directly follow the previous ones goes on the same gap. Written under `queue` (by Add and by
         // CapRetired, both on the window's thread today), and read under it too: a list that is read while it changes can throw, or give
         // the last gap half changed, and nothing but a comment kept the readers on the window's thread.
         private readonly List<(DateTimeOffset From, DateTimeOffset To)> gaps = new();
-        private volatile bool writtenSinceDrop;
+        private LogEntry? afterDrop;   // the ping that came right after the last one dropped
 
         public int Gaps { get { lock (queue) return gaps.Count; } }
 
@@ -201,7 +201,9 @@ namespace PingTool
             lock (queue)
             {
                 pending.Add(entry);
-                int over = pending.Count - MaxPending;
+                // While a full batch is being written, the pings that arrive are kept too, up to as many again: the batch may be on the disk a
+                // moment later, and dropping them would make a hole in a log that had room. The first ping after the write holds the limit again.
+                int over = pending.Count - (inFlight > 0 ? 2 * MaxPending : MaxPending);
                 if (over > 0) DropOldestLocked(over);
             }
         }
@@ -210,7 +212,7 @@ namespace PingTool
         // spent: told apart by whether a write error was on record, see droppedWhileFailing). Under `queue`.
         // The entries being written right now (the batch a flush took, always the front of `pending`) are not given up while the write goes on:
         // if it succeeds they are on the disk, and counting them lost would announce a gap in a log that has no hole. The ones after them go
-        // instead, so the queue may stand above MaxPending by the size of the batch until the write ends. Under `queue`.
+        // instead, once the queue holds twice MaxPending. Under `queue`.
         private int inFlight;
 
         // Returns what was given up (first and last time, how many); Count is 0 when everything that could go is being written.
@@ -222,12 +224,12 @@ namespace PingTool
 
             var from = pending[skip].Time;
             var to = pending[skip + over - 1].Time;
-            DroppedFrom ??= from;
-            DroppedTo = to;
-            // Same gap when nothing was written since the last drop; a new one when some pings reached the disk in between.
-            if (gaps.Count > 0 && !writtenSinceDrop) gaps[^1] = (gaps[^1].From, to);
+            if (DroppedFrom is null || from < DroppedFrom) DroppedFrom = from;
+            if (DroppedTo is null || to > DroppedTo) DroppedTo = to;
+            // Same gap when these pings directly follow the last ones dropped; a new one when others, written or still kept, are in between.
+            if (gaps.Count > 0 && ReferenceEquals(pending[skip], afterDrop)) gaps[^1] = (gaps[^1].From, to);
             else gaps.Add((from, to));
-            writtenSinceDrop = false;
+            afterDrop = skip + over < pending.Count ? pending[skip + over] : null;
             if (lastError is not null) droppedWhileFailing = true;
             Dropped += over;
             pending.RemoveRange(skip, over);
@@ -579,7 +581,6 @@ namespace PingTool
             lock (queue)
             {
                 inFlight = 0;   // before the removal: what stays of the batch is a plain waiting entry again
-                if (written.Count > 0) writtenSinceDrop = true;   // what is dropped after this is a new gap
                 pending.RemoveAll(written.Contains);
                 return pending.Count == 0;
             }
