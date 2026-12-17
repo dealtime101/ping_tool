@@ -71,8 +71,8 @@ namespace PingTool
                 AccessibleName = Loc.T("ui.to.help.an"),
             });
 
-            var ok = new Button { Text = Loc.T("ui.ok"), DialogResult = DialogResult.OK, Location = new Point(190, 320), Size = new Size(84, 28) };
-            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(284, 320), Size = new Size(84, 28) };
+            var ok = new Button { Text = Loc.T("ui.ok"), DialogResult = DialogResult.OK, Location = new Point(190, 320), Size = new Size(84, 28), UseVisualStyleBackColor = true };
+            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(284, 320), Size = new Size(84, 28), UseVisualStyleBackColor = true };
             AcceptButton = ok;
             CancelButton = cancel;
             Controls.Add(ok);
