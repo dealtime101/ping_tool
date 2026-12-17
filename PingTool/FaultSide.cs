@@ -14,6 +14,10 @@ namespace PingTool
         // A change of the PC's own network this close to the start of an outage leaves the question open.
         internal static readonly TimeSpan NearChange = TimeSpan.FromSeconds(60);
 
+        // The addresses of this PC's routers; a seam for the tests.
+        internal static Func<HashSet<string>> Gateways = () =>
+            (NetworkWatch.Snapshot(out _) ?? new List<NicState>()).SelectMany(n => n.Gateway.Split(", ", StringSplitOptions.RemoveEmptyEntries)).ToHashSet();
+
         private enum Zone { Local, Internet, Other }
 
         private sealed record Seen(HostReport Report, Zone Zone, string Place, bool IsDns, List<Incident> Incidents);
@@ -25,6 +29,7 @@ namespace PingTool
             var byHost = d.Incidents.ToLookup(i => i.Host, TargetKey.Comparer);
             var hosts = d.Hosts.Where(x => x.Sent > 0).Select(x => Read(x, d.FromLogFile, byHost[x.Address].ToList())).ToList();
             var changes = (d.NetworkEvents ?? Array.Empty<NetworkEvent>()).Where(n => !n.Note).Select(n => n.Time).ToList();
+            var gateways = d.FromLogFile ? new HashSet<string>() : Gateways();   // the router of today is not the one of the day of the log
 
             return d.Incidents.Select(i =>
             {
@@ -34,16 +39,20 @@ namespace PingTool
 
                 // A name lookup says nothing of the link (the server asked may be the router). An entry for the same address is the same witness.
                 var others = hosts.Where(h => !ReferenceEquals(h, me) && !h.IsDns && MeasuredAt(h.Report, i.Start)).ToList();
-                bool Hit(Seen h) => h.Incidents.Any(o => o.Start <= (i.End ?? end) + Slack && (o.End ?? end) >= i.Start - Slack);
+                // Out means out: a target that was only slow at that moment was answering.
+                bool Hit(Seen h) => h.Incidents.Any(o => o.Kind == IncidentKind.Outage && o.Start <= (i.End ?? end) + Slack && (o.End ?? end) >= i.Start - Slack);
 
                 var local = others.Where(h => h.Zone == Zone.Local).ToList();
-                if (local.Any(Hit)) return FaultSide.Here;
+                // A printer switched off is not the local network: "here" takes every local target out, or the router itself.
+                var router = local.Where(h => gateways.Contains(h.Place)).ToList();
+                if (router.Any(Hit) || local.Count > 0 && local.All(Hit)) return FaultSide.Here;
                 if (changes.Any(t => (t - i.Start).Duration() <= NearChange)) return FaultSide.Unknown;
 
                 var internet = others.Where(h => h.Zone == Zone.Internet && h.Place != me.Place).ToList();
                 if (internet.Any(h => !Hit(h))) return FaultSide.Target;
-                // Everything seen on the Internet failed: beyond the router only if something on this side of it was seen to answer.
-                return internet.Count > 0 && local.Count > 0 ? FaultSide.Provider : FaultSide.Unknown;
+                // Everything seen on the Internet failed: beyond the router only if the router was seen to answer or, when it is not known which
+                // target it is, if every local one did (the one that failed may be the router).
+                return internet.Count > 0 && local.Count > 0 && (router.Count > 0 || !local.Any(Hit)) ? FaultSide.Provider : FaultSide.Unknown;
             }).ToList();
         }
 
