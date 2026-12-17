@@ -40,7 +40,7 @@ It started as a one-address ping window. It now watches several targets at once,
 Type an address in the box and press **Enter** (or **Start**). The text before `://` chooses the probe:
 
 | You type | What is checked | What the time means |
-|---|---|---|
+| --- | --- | --- |
 | `google.ca`, `8.8.8.8` | Ping (ICMP echo) | Round-trip time |
 | `tcp://example.com:443` | Can a TCP connection be opened to that port? | Time to connect |
 | `http://host/path`, `https://host/path` | Does the web server answer? `4xx` / `5xx` count as failures; a redirect counts as an answer | Time until the response headers arrive, on a new connection each time |
@@ -53,7 +53,7 @@ Use **Add address** to build a list of several targets, then **Start** to probe 
 A web address can end with options after a `#` (never sent to the server):
 
 | Option | Effect |
-|---|---|
+| --- | --- |
 | `https://example.com/#contains=Welcome` | the page must contain that text (case ignored, first 64 KB read). A maintenance page, an error page that answers `200`, or the login page of a captive portal (hotel Wi-Fi: a redirect) is then a **failure** (`Content` or `Redirect`) instead of a success. Write spaces as `%20` |
 | `https://example.com/#cert=30` | a **notice** (balloon, webhook, report) when the TLS certificate expires in less than 30 days; default 14, `0` = never. A reminder a day while it lasts. An expired or untrusted certificate is a `TLS` failure as before |
 | `https://example.com/#contains=Welcome&cert=7` | both |
@@ -96,7 +96,7 @@ The format follows the address: **Slack** (`{"text": …}`), **Discord** (`{"con
 ## Settings
 
 | Setting | Range | Default |
-|---|---|---|
+| --- | --- | --- |
 | Interval between probes (start to start, whatever the answer took) | 100 – 60 000 ms | 1 000 ms |
 | Timeout | 100 – 10 000 ms | 1 000 ms |
 | Packet size (ping only) | 1 – 65 500 bytes | 32 bytes |
@@ -116,7 +116,7 @@ PingTool.exe --start --minimized 8.8.8.8 router.lan tcp://example.com:443
 ```
 
 | Option | Effect |
-|---|---|
+| --- | --- |
 | `--start` | start monitoring as soon as the window is up |
 | `--minimized` | start hidden in the notification area (double-click the icon to open the window; alerts still show as balloons). It only hides the window: it does not start the monitoring, add `--start` for that (as in the example above) |
 | `--interval <ms>` | time between probes, 100 to 60 000 |
@@ -141,7 +141,7 @@ PingTool.exe --headless --duration 8h --report C:\reports\night.html 8.8.8.8 rou
 It probes with the same probes, monitor, incident detection and report as the window (the interval, timeout, limits, names and webhooks come from your `settings.json`; `--interval` and the targets win for this run), then writes the report and exits. The targets are the ones given, or `--diagnose`, or else the list saved in the window. The report is also **refreshed every 10 minutes** while it runs, so a process killed in the night still leaves one.
 
 | Exit code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | no incident: no outage and no slowdown |
 | `1` | at least one outage or slowdown (a target went down, or was slow or lossy beyond its limits) |
 | `2` | it could not run: a wrong option or target, no probe made, or the report could not be written |
