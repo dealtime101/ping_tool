@@ -1,0 +1,5 @@
+// Read by markdownlint-cli2. Everything else is the default.
+{
+  // Prose is soft-wrapped: one paragraph or one bullet per line, whatever its length.
+  "MD013": false
+}
