@@ -179,14 +179,14 @@ namespace PingTool
             string Dur(TimeSpan? t) => t is null ? "-" : IncidentLog.FormatDuration(t.Value);
 
             var h = new StringBuilder();
-            h.AppendLine($"<!DOCTYPE html><html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" /><title>{L("pc.title")}</title>");
+            h.AppendLine(c, $"<!DOCTYPE html><html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" /><title>{L("pc.title")}</title>");
             h.AppendLine("<style>body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#222;max-width:900px}h1{font-size:22px}h2{font-size:16px;margin-top:28px;border-bottom:1px solid #ccc;padding-bottom:4px}"
                 + "table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#f0f0f0}td.n{text-align:right}"
                 + ".box{background:#fff4e5;border:1px solid #e0b060;padding:8px 12px}.better{color:#1a7f37;font-weight:600}.worse{color:#b00020;font-weight:600}.same{color:#555}.w{overflow-x:auto}small{color:#555}</style></head><body>");
-            h.AppendLine($"<h1>{L("pc.h1")}</h1>");
-            h.AppendLine($"<p><small>{L("pc.generated", generated.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c), pairOf.Count > 0 ? Loc.T("pc.generated.hand") : "")}</small></p>");
-            h.AppendLine($"<table><tr><th></th><th>{L("pc.period")}</th></tr>");
-            h.AppendLine($"<tr><th>{L("pc.before.name", before.Name)}</th><td>{E(Span(before))}</td></tr><tr><th>{L("pc.after.name", after.Name)}</th><td>{E(Span(after))}</td></tr></table>");
+            h.AppendLine(c, $"<h1>{L("pc.h1")}</h1>");
+            h.AppendLine(c, $"<p><small>{L("pc.generated", generated.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", c), pairOf.Count > 0 ? Loc.T("pc.generated.hand") : "")}</small></p>");
+            h.AppendLine(c, $"<table><tr><th></th><th>{L("pc.period")}</th></tr>");
+            h.AppendLine(c, $"<tr><th>{L("pc.before.name", before.Name)}</th><td>{E(Span(before))}</td></tr><tr><th>{L("pc.after.name", after.Name)}</th><td>{E(Span(after))}</td></tr></table>");
 
             var paired = before.Hosts.Where(kv => after.Hosts.ContainsKey(kv.Key)).OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).ToList();
             int better = 0, worse = 0, same = 0;
@@ -196,11 +196,11 @@ namespace PingTool
             {
                 var a = after.Hosts[host];
                 string pairedNote = pairOf.TryGetValue(host, out var hand) ? Loc.T("pc.paired", Name(hand.BeforeName), Name(hand.AfterName)) : "";
-                tables.AppendLine($"<h2>{E(Name(host) + pairedNote)}</h2><div class=\"w\"><table><tr><th>{L("pc.figure")}</th><th>{L("pc.before")}</th><th>{L("pc.after")}</th><th>{L("pc.change")}</th></tr>");
+                tables.AppendLine(c, $"<h2>{E(Name(host) + pairedNote)}</h2><div class=\"w\"><table><tr><th>{L("pc.figure")}</th><th>{L("pc.before")}</th><th>{L("pc.after")}</th><th>{L("pc.change")}</th></tr>");
 
                 void Line(string key, string left, string right, string? verdict, string change, bool count = false)
                 {
-                    tables.AppendLine($"<tr><th>{L(key)}</th><td class=\"n\">{E(left)}</td><td class=\"n\">{E(right)}</td><td class=\"{verdict ?? "same"}\">{E(change)}{(verdict is null ? "" : " - " + L("pc." + verdict))}</td></tr>");
+                    tables.AppendLine(c, $"<tr><th>{L(key)}</th><td class=\"n\">{E(left)}</td><td class=\"n\">{E(right)}</td><td class=\"{verdict ?? "same"}\">{E(change)}{(verdict is null ? "" : " - " + L("pc." + verdict))}</td></tr>");
                     if (!count) return;
                     if (verdict == "better") better++; else if (verdict == "worse") worse++; else if (verdict == "same") same++;
                 }
@@ -228,18 +228,18 @@ namespace PingTool
                 tables.AppendLine("</table></div>");
             }
 
-            h.AppendLine($"<h2>{L("pc.short")}</h2>");
+            h.AppendLine(c, $"<h2>{L("pc.short")}</h2>");
             // The two counts are coloured: their places are filled after the sentence is encoded.
             h.AppendLine(paired.Count == 0
                 ? $"<p class=\"box\">{L("pc.nothing")}</p>"
                 : "<p>" + string.Format(c, L("pc.result", paired.Count, "{0}", "{1}", same),
                     $"<span class=\"better\">{L("pc.result.better", better)}</span>", $"<span class=\"worse\">{L("pc.result.worse", worse)}</span>") + "</p>");
 
-            h.AppendLine($"<h2>{L("pc.care")}</h2><div class=\"box\"><ul>");
-            foreach (string caution in Cautions(before, after, Name, options?.Pairs)) h.AppendLine($"<li>{E(caution)}</li>");
+            h.AppendLine(c, $"<h2>{L("pc.care")}</h2><div class=\"box\"><ul>");
+            foreach (string caution in Cautions(before, after, Name, options?.Pairs)) h.AppendLine(c, $"<li>{E(caution)}</li>");
             h.AppendLine("</ul></div>");
             h.Append(tables);
-            h.AppendLine($"<hr /><p><small>{L("pc.foot", Loc.T(options?.Mask == true ? "pc.foot.masked" : "pc.foot.plain"))}</small></p></body></html>");
+            h.AppendLine(c, $"<hr /><p><small>{L("pc.foot", Loc.T(options?.Mask == true ? "pc.foot.masked" : "pc.foot.plain"))}</small></p></body></html>");
             return h.ToString();
         }
     }
