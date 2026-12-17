@@ -97,7 +97,7 @@ namespace PingTool
             {
                 graphLatency, lblInterval, lblTimeout, lblSize, numInterval, numTimeout, numSize,
                 lblSlow, numSlow, lblLoss, numLoss, lblMos, numMos, lblDownAfter, numDownAfter,
-                chkAlert, chkSaveLog, chkGroup, lstHosts, btnAddHost, btnRemoveHost, btnExport, btnIncidents, btnReport, btnTimeline, btnOpenLog, btnImportProfiles, btnExportProfiles, cboProfile, btnSaveProfile, btnDeleteProfile, lblDiagnosis, chkCompare,
+                chkAlert, chkSaveLog, chkGroup, lstHosts, btnAddHost, btnRemoveHost, btnExport, btnIncidents, btnReport, btnTimeline, btnOpenLog, btnImportProfiles, btnExportProfiles, lblProfile, cboProfile, btnSaveProfile, btnDeleteProfile, lblDiagnosis, chkCompare,
             };
             notifyIcon.DoubleClick += (_, _) => RestoreFromTray();
             ApplyAnchors();
@@ -293,7 +293,7 @@ namespace PingTool
                 (lblInterval, B | L), (numInterval, B | L), (lblTimeout, B | L), (numTimeout, B | L), (lblSize, B | L), (numSize, B | L),
                 (lblSlow, B | L), (numSlow, B | L), (lblLoss, B | L), (numLoss, B | L), (lblMos, B | L), (numMos, B | L), (lblDownAfter, B | L), (numDownAfter, B | L),
                 (chkAlert, B | L), (chkSaveLog, B | L), (chkGroup, B | L),
-                (cboProfile, T | L | R), (btnSaveProfile, T | R), (btnDeleteProfile, T | R),
+                (lblProfile, T | L), (cboProfile, T | L | R),(btnSaveProfile, T | R), (btnDeleteProfile, T | R),
                 (lstHosts, T | B | L | R), (lblDiagnosis, B | L | R),
                 (btnAddHost, B | L), (btnRemoveHost, B | R),
                 (btnExport, B | L), (btnIncidents, B | R), (chkCompare, B | L),
@@ -356,6 +356,7 @@ namespace PingTool
             btnExportProfiles.Text = Loc.T("ui.btn.exportprof");
             chkCompact.Text = Loc.T("ui.compact");
             chkCompare.Text = Loc.T("ui.compare");
+            lblProfile.Text = Loc.T("ui.profile");
             btnSaveProfile.Text = Loc.T("ui.save");
             btnDeleteProfile.Text = Loc.T("ui.delete");
             numInterval.AccessibleName = Loc.T("ui.an.interval");
@@ -367,6 +368,8 @@ namespace PingTool
             numDownAfter.AccessibleName = Loc.T("ui.an.downafter");
             lstHosts.AccessibleName = Loc.T("ui.an.hosts");
             cboProfile.AccessibleName = Loc.T("ui.an.profile");
+            btnSaveProfile.AccessibleName = Loc.T("ui.an.saveprofile");
+            btnDeleteProfile.AccessibleName = Loc.T("ui.an.deleteprofile");
         }
 
         private void WarnAtLaunch(string text)

@@ -41,6 +41,7 @@
             chkSaveLog = new CheckBox();
             chkGroup = new CheckBox();
             lstHosts = new ListView();
+            lblProfile = new Label();
             cboProfile = new ComboBox();
             btnSaveProfile = new Button();
             btnDeleteProfile = new Button();
@@ -492,6 +493,15 @@
             chkCompare.UseVisualStyleBackColor = true;
             chkCompare.CheckedChanged += chkCompare_CheckedChanged;
             //
+            // lblProfile
+            //
+            lblProfile.AutoSize = true;
+            lblProfile.ForeColor = Color.White;
+            lblProfile.Location = new Point(300, 2);
+            lblProfile.Name = "lblProfile";
+            lblProfile.TabIndex = 25;
+            lblProfile.Text = "Profile";
+            //
             // cboProfile
             //
             cboProfile.Location = new Point(300, 20);
@@ -534,6 +544,7 @@
             Controls.Add(btnDeleteProfile);
             Controls.Add(btnSaveProfile);
             Controls.Add(cboProfile);
+            Controls.Add(lblProfile);
             Controls.Add(btnExportProfiles);
             Controls.Add(btnImportProfiles);
             Controls.Add(btnOpenLog);
@@ -611,6 +622,7 @@
         private Button btnOpenLog;
         private Button btnImportProfiles;
         private Button btnExportProfiles;
+        private Label lblProfile;
         private ComboBox cboProfile;
         private Button btnSaveProfile;
         private Button btnDeleteProfile;
