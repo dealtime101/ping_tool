@@ -83,6 +83,7 @@ namespace PingTool
             report.Click += (_, _) => SaveReport(entries);
 
             Controls.AddRange(new Control[] { info, timeline, incidents, report, compare, close });
+            ActiveControl = timeline;   // a text box that gets the focus first opens with its whole text selected
         }
 
         // Two periods side by side: this log and another one the person picks (a night before and a night after a new router, a cable, a
