@@ -77,7 +77,7 @@ namespace PingTool
             string Th(params string[] keys) => "<tr>" + string.Concat(keys.Select(k => "<th>" + L(k) + "</th>")) + "</tr>";
 
             h.AppendLine("<!DOCTYPE html>");
-            h.AppendLine($"<html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" /><title>{L("rp.title")}</title>");
+            h.AppendLine(c, $"<html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" /><title>{L("rp.title")}</title>");
             h.AppendLine("<style>body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#222;max-width:900px}"
                 + "h1{font-size:22px}h2{font-size:16px;margin-top:28px;border-bottom:1px solid #ccc;padding-bottom:4px}"
                 + "table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}"
@@ -97,7 +97,7 @@ namespace PingTool
                 + ".gl{display:inline-block;width:12px;height:12px;border:1px solid #bbb;vertical-align:middle}"
                 + "pre{background:#f6f6f6;border:1px solid #ccc;padding:8px;font-size:12px;overflow-x:auto}</style></head><body>");
 
-            h.AppendLine($"<h1>{L("rp.title")}</h1>");
+            h.AppendLine(c, $"<h1>{L("rp.title")}</h1>");
 
             h.AppendLine("<table class=\"meta\">");
             Row(h, Loc.T("rp.generated"), T(d.GeneratedAt), E);
@@ -116,7 +116,7 @@ namespace PingTool
             // The figures a provider's support asks for first, before any graph.
             if (d.Hosts.Count > 0)
             {
-                h.AppendLine($"<h2>{L("rp.availability")}</h2>");
+                h.AppendLine(c, $"<h2>{L("rp.availability")}</h2>");
                 h.AppendLine("<table>" + Th("rp.target", "rp.availability", "rp.outages", "rp.totaldown", "rp.meanoutage", "rp.longest", "rp.pingloss"));
                 foreach (var x in d.Hosts)
                 {
@@ -128,14 +128,14 @@ namespace PingTool
                 }
 
                 h.AppendLine("</table>");
-                h.AppendLine($"<p><small>{L("rp.availability.note")}</small></p>");
+                h.AppendLine(c, $"<p><small>{L("rp.availability.note")}</small></p>");
             }
 
             // Outages that began in a maintenance window are counted above, as they were real: here are the figures without them, so that an
             // expected interruption is told apart from a fault. Nothing is removed from the incidents below.
             if (d.Hosts.Count > 0 && d.Incidents.Any(i => i.Planned && i.Kind == IncidentKind.Outage))
             {
-                h.AppendLine($"<h3>{L("rp.unplanned")}</h3>");
+                h.AppendLine(c, $"<h3>{L("rp.unplanned")}</h3>");
                 h.AppendLine("<table>" + Th("rp.target", "rp.availability", "rp.outages", "rp.totaldown"));
                 foreach (var x in d.Hosts)
                 {
@@ -145,12 +145,12 @@ namespace PingTool
                 }
 
                 h.AppendLine("</table>");
-                h.AppendLine($"<p><small>{L("rp.unplanned.note")}</small></p>");
+                h.AppendLine(c, $"<p><small>{L("rp.unplanned.note")}</small></p>");
             }
 
-            h.AppendLine($"<h2>{L("rp.where")}</h2>");
+            h.AppendLine(c, $"<h2>{L("rp.where")}</h2>");
             if (d.Diagnosis is null)
-                h.AppendLine($"<p>{L("rp.where.few")}</p>");
+                h.AppendLine(c, $"<p>{L("rp.where.few")}</p>");
             else
                 h.AppendLine(c, $"<p class=\"box{(d.Hosts.All(x => x.State == HostState.Up) ? " ok" : "")}\">{E(d.Diagnosis).Replace("\n", "<br />", StringComparison.Ordinal)}</p>");
 
@@ -159,7 +159,7 @@ namespace PingTool
             if (familyGaps.Count > 0)
                 h.AppendLine(c, $"<p class=\"box\">{string.Join("<br />", familyGaps.Select(E))}</p>");
 
-            h.AppendLine($"<h2>{L("rp.targets")}</h2>");
+            h.AppendLine(c, $"<h2>{L("rp.targets")}</h2>");
             h.AppendLine("<table>" + Th("rp.target", "rp.address", "rp.state", "rp.sent", "rp.lost", "rp.losspct", "rp.min", "rp.avg", "rp.max", "rp.jitter", "rp.mos", "rp.limits"));
             foreach (var x in d.Hosts)
             {
@@ -172,8 +172,8 @@ namespace PingTool
             foreach (var x in d.Hosts.Where(x => x.Notice is not null))
                 h.AppendLine(c, $"<p class=\"box\"><b>{Who(x)}</b>: {E(EndSentence(x.Notice!))}</p>");
 
-            h.AppendLine($"<h2>{L("rp.latency")}</h2>");
-            h.AppendLine($"<p><small>{L("rp.latency.note", MinScaleMs)}</small></p>");
+            h.AppendLine(c, $"<h2>{L("rp.latency")}</h2>");
+            h.AppendLine(c, $"<p><small>{L("rp.latency.note", MinScaleMs)}</small></p>");
             foreach (var x in d.Hosts)
             {
                 long top = Math.Max(MinScaleMs, x.History.Count == 0 ? 0 : x.History.Max());
@@ -189,9 +189,9 @@ namespace PingTool
             var grids = d.Hosts.Where(x => x.Hours is { Count: > 0 }).ToList();
             if (grids.Count > 0)
             {
-                h.AppendLine($"<h2>{L("rp.hours")}</h2>");
+                h.AppendLine(c, $"<h2>{L("rp.hours")}</h2>");
                 string Square(string css) => $"<span class=\"{css} gl\"></span>";
-                h.AppendLine($"<p><small>{H("rp.hours.note", Square("hn"), Square("h0"), Square("h1"), Square("h2"), Square("h3"), Availability.MaxGridDays.ToString(c))}</small></p>");
+                h.AppendLine(c, $"<p><small>{H("rp.hours.note", Square("hn"), Square("h0"), Square("h1"), Square("h2"), Square("h3"), Availability.MaxGridDays.ToString(c))}</small></p>");
                 foreach (var x in grids)
                 {
                     h.AppendLine(c, $"<p><b>{Who(x)}</b></p>");
@@ -219,18 +219,18 @@ namespace PingTool
                 }
             }
 
-            h.AppendLine($"<h2>{L("rp.incidents")}</h2>");
+            h.AppendLine(c, $"<h2>{L("rp.incidents")}</h2>");
             h.AppendLine(c, $"<p>{E(d.IncidentSummary)}</p>");
             // The incidents of a log are found again from its pings, not read back: said where they are listed, so that they are not
             // taken for the incidents the program showed at the time (other limits, another version of the detection may have been in use).
             if (d.FromLogFile)
-                h.AppendLine($"<p><small>{L("rp.incidents.log")}</small></p>");
+                h.AppendLine(c, $"<p><small>{L("rp.incidents.log")}</small></p>");
             var sides = d.Sides ?? FaultSides.For(d);
             var listed = d.Incidents.Zip(sides).ToList();
             if (d.ProviderView)
             {
                 listed = listed.Where(x => x.Second == FaultSide.Provider && !x.First.Planned).ToList();
-                h.AppendLine($"<p class=\"box\">{L("rp.provider", listed.Count, d.Incidents.Count)}</p>");
+                h.AppendLine(c, $"<p class=\"box\">{L("rp.provider", listed.Count, d.Incidents.Count)}</p>");
             }
 
             if (listed.Count > 0)
@@ -251,7 +251,7 @@ namespace PingTool
                 h.AppendLine("</table>");
                 h.AppendLine("<p><small>" + E(IncidentLog.DatingNote) + " " + L("rp.in.count") + "</small></p>");
                 if (sides.Any(x => x != FaultSide.None))
-                    h.AppendLine($"<p><small>{L("rp.side.note")}{(d.FromLogFile ? " " + L("rp.side.note.log") : "")}</small></p>");
+                    h.AppendLine(c, $"<p><small>{L("rp.side.note")}{(d.FromLogFile ? " " + L("rp.side.note.log") : "")}</small></p>");
 
                 // The route to the target when each outage began, hop by hop, with what changed.
                 foreach (var i in listed.Select(x => x.First).Where(x => x.Path is not null))
@@ -265,7 +265,7 @@ namespace PingTool
             if (notes.Count > 0)
             {
                 // Written by hand during the run: what was done, when, so that a change in the figures can be read against it.
-                h.AppendLine($"<h2>{L("rp.notes")}</h2>");
+                h.AppendLine(c, $"<h2>{L("rp.notes")}</h2>");
                 h.AppendLine("<table>" + Th("rp.time", "rp.note"));
                 foreach (var n in notes) h.AppendLine(c, $"<tr><td>{E(T(n.Time))}</td><td>{E(n.Text)}</td></tr>");
                 h.AppendLine("</table>");
@@ -273,14 +273,14 @@ namespace PingTool
 
             if (network.Count > 0)
             {
-                h.AppendLine($"<h2>{L("rp.network")}</h2>");
+                h.AppendLine(c, $"<h2>{L("rp.network")}</h2>");
                 h.AppendLine("<table>" + Th("rp.time", "rp.change"));
                 foreach (var n in network) h.AppendLine(c, $"<tr><td>{E(T(n.Time))}</td><td>{E(n.Text)}</td></tr>");
                 h.AppendLine("</table>");
-                h.AppendLine($"<p><small>{L("rp.network.note")}</small></p>");
+                h.AppendLine(c, $"<p><small>{L("rp.network.note")}</small></p>");
             }
 
-            h.AppendLine($"<hr /><p><small>{L("rp.foot")}</small></p>");
+            h.AppendLine(c, $"<hr /><p><small>{L("rp.foot")}</small></p>");
             h.AppendLine("</body></html>");
             // A wide table scrolls inside its own box on a phone instead of widening the page (every cell text is HTML-encoded,
             // so a literal "<table" can only be ours).
