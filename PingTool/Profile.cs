@@ -28,16 +28,17 @@ namespace PingTool
     {
         public const int MaxProfiles = 20;
 
-        // The settings a profile shapes the probing with, for a run that does not use the window (the file is not touched).
+        // The settings a profile shapes the probing with, for a run that does not use the window (the file is not touched). Every number is
+        // pulled into range, as Sanitize does: a profile that did not come through it is as safe.
         public static void ApplyTo(Settings settings, Profile profile)
         {
             settings.IntervalMs = Limits.Clamp(profile.IntervalMs, Limits.IntervalMs);
-            settings.TimeoutMs = profile.TimeoutMs;
-            settings.PacketSize = profile.PacketSize;
-            settings.DegradedLatencyMs = profile.DegradedLatencyMs;
-            settings.DegradedLossPercent = profile.DegradedLossPercent;
+            settings.TimeoutMs = Limits.Clamp(profile.TimeoutMs, Limits.TimeoutMs);
+            settings.PacketSize = Limits.Clamp(profile.PacketSize, Limits.PacketSize);
+            settings.DegradedLatencyMs = Limits.Clamp(profile.DegradedLatencyMs, Limits.DegradedLatencyMs);
+            settings.DegradedLossPercent = Limits.Clamp(profile.DegradedLossPercent, Limits.DegradedLossPercent);
             settings.DegradedMos = Limits.ClampMos(profile.DegradedMos);
-            settings.DownAfter = profile.DownAfter;
+            settings.DownAfter = Limits.Clamp(profile.DownAfter, Limits.DownAfter);
             settings.TargetOptions = new Dictionary<string, TargetOptions>(profile.TargetOptions, TargetKey.Comparer);
         }
         public const int MaxNameLength = 40;

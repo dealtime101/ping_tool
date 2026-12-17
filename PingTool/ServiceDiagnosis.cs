@@ -105,7 +105,7 @@ namespace PingTool
                 return Loc.T("sv.dns.all", name);
 
             if (dns != HostState.Down && others.Count >= 2 && others.All(s => s == HostState.Down))
-                return Loc.T(dns == HostState.Up ? "sv.server.named" : "sv.server", name);
+                return Loc.T(dns is null ? "sv.server" : "sv.server.named", name);   // a slow lookup is still a name that resolves
 
             if (ping is not null and not HostState.Down && tcp == HostState.Down)
                 return Loc.T("sv.port", name, named.First(t => t.Kind == ProbeKind.Tcp && t.State == HostState.Down).Port);

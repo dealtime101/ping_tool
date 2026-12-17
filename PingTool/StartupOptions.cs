@@ -40,7 +40,7 @@ namespace PingTool
             "  --start            start monitoring as soon as the window is up\r\n" +
             "  --minimized        start hidden in the notification area (double-click its icon to open); it only hides the window, add --start to monitor too\r\n" +
             $"  --interval <ms>    time between probes, {Limits.IntervalMs.Min} to {Limits.IntervalMs.Max}\r\n" +
-            "  --headless         no window: probe for --duration, write --report, exit (exit code 0 = no incident, 1 = an outage or a slowdown, 2 = error)\r\n" +
+            "  --headless         no window: probe for --duration, write --report, exit (exit code 0 = no incident, 1 = an outage or a slowdown outside the maintenance windows, 2 = error)\r\n" +
             "  --duration <t>     with --headless: how long to probe, 5s to 30d (30s, 10m, 8h, 2d)\r\n" +
             "  --report <file>    with --headless: where to write the HTML report at the end (refreshed every 10 minutes meanwhile)\r\n" +
             "  --profile <name>   with --headless: probe the targets and use the settings of that saved profile (the targets given here still win)\r\n" +
@@ -198,6 +198,24 @@ namespace PingTool
                 if (wifiCheck) ignored.Add("--wifi-check");
                 message = $"{string.Join(", ", ignored)} cannot be used with --headless: there is no window. Use --headless on its own for the run without a window, and {(ignored.Count == 1 ? "that option" : "those options")} for the window.";
                 return false;
+            }
+
+            // These two show one result and exit: whatever else is asked for would be dropped without a word.
+            if (testWebhooks || wifiCheck)
+            {
+                string only = testWebhooks ? "--test-webhooks" : "--wifi-check";
+                var others = new List<string>();
+                if (testWebhooks && wifiCheck) others.Add("--wifi-check");
+                if (start) others.Add("--start");
+                if (minimized) others.Add("--minimized");
+                if (diagnose) others.Add("--diagnose");
+                if (interval is not null) others.Add("--interval");
+                if (hosts.Count > 0) others.Add("targets");
+                if (others.Count > 0)
+                {
+                    message = $"{only} shows its result and exits: it cannot be used with {string.Join(", ", others)}. Use it on its own.";
+                    return false;
+                }
             }
 
             if (hide is not null && reportPath is null)

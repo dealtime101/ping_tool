@@ -18,7 +18,7 @@ namespace PingTool
             if (sep < 0) return text.ToLowerInvariant();
 
             string scheme = text[..sep].ToLowerInvariant();
-            if (scheme is not ("http" or "https")) return text.ToLowerInvariant();
+            if (scheme is not ("http" or "https")) return (text.EndsWith('#') ? text[..^1] : text).ToLowerInvariant();   // a "#" alone: see below
 
             string rest = text[(sep + 3)..];
             int end = rest.AsSpan().IndexOfAny(HostEnd);

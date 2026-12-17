@@ -33,8 +33,9 @@ namespace PingTool
             return Math.Max(1, 1 + 0.035 * r + 7e-6 * r * (r - 60) * (100 - r));
         }
 
-        // The word that goes with a MOS (the usual ITU bands): a non-specialist reads "poor", not 3.2.
-        public static string Verdict(double mos) => mos >= 4.0 ? "good" : mos >= 3.6 ? "fair" : mos >= 3.1 ? "poor" : "bad";
+        // The word that goes with a MOS (the usual ITU bands): a non-specialist reads "poor", not 3.2. It is the word of the figure as it is
+        // shown, to one decimal: 3.96 and 4.01 both read "4.0", so both are "good".
+        public static string Verdict(double mos) => Math.Round(mos, 1, MidpointRounding.AwayFromZero) switch { >= 4.0 => "good", >= 3.6 => "fair", >= 3.1 => "poor", _ => "bad" };
 
         public const int Window = 60;
 

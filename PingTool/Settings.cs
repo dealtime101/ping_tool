@@ -161,7 +161,9 @@ namespace PingTool
         [JsonIgnore]
         public string? LoadProblem { get; private set; }
 
-        // How many addresses of "Webhooks" were left out on loading (invalid, repeated or over the limit). Never saved.
+        // How many entries of "Webhooks" get no alert from here: left out on loading (invalid, repeated or over the limit), or kept in the file
+        // but encrypted for another Windows user or PC. The second kind counts too: --test-webhooks must not answer "all well" with an
+        // alert that will reach nobody. The start-up message tells the two apart. Never saved.
         [JsonIgnore]
         public int WebhooksIgnored { get; private set; }
 

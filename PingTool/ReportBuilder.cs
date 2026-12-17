@@ -127,9 +127,9 @@ namespace PingTool
                 {
                     var row = Availability.For(x.Address, d.Incidents, d.RunStart, end);
                     string Dur(TimeSpan? t) => t is null ? "-" : IncidentLog.FormatDuration(t.Value);
-                    h.AppendLine(c, $"<tr><td>{Who(x)}</td><td class=\"n\">{(row.AvailabilityPercent is null ? "-" : Pct(row.AvailabilityPercent.Value) + " %")}</td>"
+                    h.AppendLine(c, $"<tr><td>{Who(x)}</td><td class=\"n\">{(row.AvailabilityPercent is null ? "-" : L("rp.percent", Pct(row.AvailabilityPercent.Value)))}</td>"
                         + $"<td class=\"n\">{row.Outages.ToString(c)}</td><td class=\"n\">{E(Dur(row.TotalDown))}</td><td class=\"n\">{E(Dur(row.Mean))}</td><td class=\"n\">{E(Dur(row.Longest))}</td>"
-                        + $"<td class=\"n\">{(x.LossPercent is null ? "-" : E(Availability.FormatLoss(x.LossPercent.Value, c)) + " %")}</td></tr>");
+                        + $"<td class=\"n\">{(x.LossPercent is null ? "-" : L("rp.percent", Availability.FormatLoss(x.LossPercent.Value, c)))}</td></tr>");
                 }
 
                 h.AppendLine("</table>");
@@ -145,7 +145,7 @@ namespace PingTool
                 foreach (var x in d.Hosts)
                 {
                     var unplanned = Availability.For(x.Address, d.Incidents.Where(i => !i.Planned), d.RunStart, end);
-                    h.AppendLine(c, $"<tr><td>{Who(x)}</td><td class=\"n\">{(unplanned.AvailabilityPercent is null ? "-" : Pct(unplanned.AvailabilityPercent.Value) + " %")}</td>"
+                    h.AppendLine(c, $"<tr><td>{Who(x)}</td><td class=\"n\">{(unplanned.AvailabilityPercent is null ? "-" : L("rp.percent", Pct(unplanned.AvailabilityPercent.Value)))}</td>"
                         + $"<td class=\"n\">{unplanned.Outages.ToString(c)}</td><td class=\"n\">{E(IncidentLog.FormatDuration(unplanned.TotalDown))}</td></tr>");
                 }
 

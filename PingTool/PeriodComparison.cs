@@ -173,7 +173,8 @@ namespace PingTool
             string E(string s) => WebUtility.HtmlEncode(s);
             string N(double? v, string unit = "") => v is null ? "-" : v.Value.ToString("0.#", c) + unit;
             // Cut, never rounded up, to two decimals: 99.997 % with a real outage must not read "100 %" (as in the report).
-            string Pct(double? v) => v is null ? "-" : (Math.Floor(v.Value * 100 + 1e-9) / 100).ToString("0.##", c) + " %";
+            string Pct(double? v) => v is null ? "-" : Loc.T("rp.percent", (Math.Floor(v.Value * 100 + 1e-9) / 100).ToString("0.##", c));
+            string Loss(double? v) => v is null ? "-" : Loc.T("rp.percent", N(v));
             string L(string key, params object[] args) => E(Loc.T(key, args));
             string Span(PeriodFigures p) => Loc.T("pc.span", $"{p.From.ToLocalTime():yyyy-MM-dd HH:mm}", $"{p.To.ToLocalTime():yyyy-MM-dd HH:mm}", IncidentLog.FormatDuration(p.To - p.From), p.Pings.ToString("N0", c));
             string Dur(TimeSpan? t) => t is null ? "-" : IncidentLog.FormatDuration(t.Value);
@@ -205,7 +206,7 @@ namespace PingTool
                     if (verdict == "better") better++; else if (verdict == "worse") worse++; else if (verdict == "same") same++;
                 }
 
-                string Diff(double? x, double? y, string unit) => x is double p && y is double q ? (q - p >= 0 ? "+" : "") + (q - p).ToString("0.#", c) + unit : "";
+                string Diff(double? x, double? y, string unit, string format = "0.#") => x is double p && y is double q ? (q - p >= 0 ? "+" : "") + (q - p).ToString(format, c) + unit : "";
 
                 string points = Loc.T("pc.points");
                 Line("pc.pings", b.Pings.ToString("N0", c), a.Pings.ToString("N0", c), null, "");
@@ -213,7 +214,7 @@ namespace PingTool
                 double? availB = b.Availability.AvailabilityPercent, availA = a.Availability.AvailabilityPercent;
                 // Higher is better: compared as the share of time spent down, so the same rule applies.
                 Line("rp.availability", Pct(availB), Pct(availA),
-                    Verdict(availB is null ? null : 100 - availB, availA is null ? null : 100 - availA, 0.01), Diff(availB, availA, points), true);
+                    Verdict(availB is null ? null : 100 - availB, availA is null ? null : 100 - availA, 0.01), Diff(availB, availA, points, "0.##"), true);   // to the hundredth, as the two figures and the verdict: not "+0" and "better"
                 // A week has more outages than a night on the same line: what is compared is the figure for the time measured BEFORE, and the
                 // change is written per day when the two times are not alike.
                 double? scale = b.Measured > TimeSpan.Zero && a.Measured > TimeSpan.Zero ? b.Measured / a.Measured : null;
@@ -226,7 +227,7 @@ namespace PingTool
                     Verdict(downB, downA * scale, 5), Change(downB, downA, v => IncidentLog.FormatDuration(TimeSpan.FromSeconds(v))), true);
                 Line("rp.longest",Dur(b.Availability.Longest), Dur(a.Availability.Longest),
                     Verdict(b.Availability.Longest?.TotalSeconds ?? 0, a.Availability.Longest?.TotalSeconds ?? 0, 5), "");
-                Line("rp.pingloss", N(b.LossPercent, " %"), N(a.LossPercent, " %"), Verdict(b.LossPercent, a.LossPercent, 0.5), Diff(b.LossPercent, a.LossPercent, points), true);
+                Line("rp.pingloss", Loss(b.LossPercent), Loss(a.LossPercent), Verdict(b.LossPercent, a.LossPercent, 0.5), Diff(b.LossPercent, a.LossPercent, points), true);
                 Line("pc.avg",N(b.Avg, " ms"), N(a.Avg, " ms"), Verdict(b.Avg, a.Avg, 2), Diff(b.Avg, a.Avg, " ms"), true);
                 Line("pc.p50",N(b.P50, " ms"), N(a.P50, " ms"), Verdict(b.P50, a.P50, 2), Diff(b.P50, a.P50, " ms"));
                 Line("pc.p95",N(b.P95, " ms"), N(a.P95, " ms"), Verdict(b.P95, a.P95, 2), Diff(b.P95, a.P95, " ms"));

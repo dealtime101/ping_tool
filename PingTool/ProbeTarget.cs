@@ -134,10 +134,14 @@ namespace PingTool
                     {
                         string fragment = rest[(tcpHash + 1)..];
                         rest = rest[..tcpHash];
-                        if (!fragment.StartsWith("family=", StringComparison.OrdinalIgnoreCase) || !TryFamily(fragment[7..], out tcpFamily, out error))
+                        foreach (string part in fragment.Split('&'))
                         {
-                            if (error.Length == 0) error = Loc.T("pt.tcp.option");
-                            return false;
+                            if (part.Length == 0) continue;   // an empty segment sets nothing: see TryHttpOptions
+                            if (tcpFamily != 0 || !part.StartsWith("family=", StringComparison.OrdinalIgnoreCase) || !TryFamily(part[7..], out tcpFamily, out error))
+                            {
+                                if (error.Length == 0) error = Loc.T("pt.tcp.option");
+                                return false;
+                            }
                         }
                     }
 
@@ -399,6 +403,13 @@ namespace PingTool
                             return false;
                         }
 
+                        // Asked twice, a resolver only agrees with itself.
+                        if (servers.Contains(ip))
+                        {
+                            error = Loc.T("pt.dns.server.twice", ip);
+                            return false;
+                        }
+
                         servers.Add(ip);
                     }
                 }
@@ -418,6 +429,14 @@ namespace PingTool
                 }
                 else if (key == "same") same = true;
                 else change = true;
+            }
+
+            // One resolver has nothing to be compared with: accepted, #same would promise a check that never happens. (Without #server the
+            // resolvers are those of the network card, not known here.)
+            if (same && servers.Count == 1)
+            {
+                error = Loc.T("pt.dns.same");
+                return false;
             }
 
             options = new DnsExpect(servers, type, same, change);

@@ -27,6 +27,8 @@ namespace PingTool
         {
             try
             {
+                // Percent-encoded since 1.21.516 (see PingLog.NoteRow); the files written before hold the JSON as it is, which begins with "{".
+                if (!json.StartsWith('{')) json = Uri.UnescapeDataString(json);
                 var r = System.Text.Json.JsonSerializer.Deserialize<Remark>(json);
                 if (r is null || r.X is null || r.T is null) return null;
                 if (!DateTimeOffset.TryParseExact(r.T, "yyyy-MM-dd'T'HH:mm:ss.fffzzz", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var time)) return null;

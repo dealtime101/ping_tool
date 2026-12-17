@@ -1327,6 +1327,11 @@ namespace PingTool
                 Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
                 incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos);
 
+            // The pings of the same moment as the figures above (a copy): the monitoring goes on behind the boxes that follow, and the
+            // archive would hold pings, even a whole outage, that its report does not count.
+            var pings = log.Entries;
+            long dropped = log.Dropped;
+
             // What to hide from the reader first: the pseudonyms are worked out on a copy of the data, the window keeps the real ones.
             if (ReportMaskingForm.Ask(this, ref data) is not { } masking) return;
             var masked = ReportAnonymizer.Mask(data, masking);
@@ -1339,11 +1344,10 @@ namespace PingTool
             };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
-            // The pings are copied here, on the window's thread (they are still being added to); building the file and writing it - to a
-            // network share that is slow or gone, it can take a long time - runs on another thread, so the window answers and the probes
-            // go on being timed meanwhile. The button is off until it is over, so that two reports do not run at once.
-            var measures = ReportAnonymizer.MaskEntries(masked, log.Entries);   // a new list, whatever happens to the log meanwhile
-            long dropped = log.Dropped;
+            // Building the file and writing it - to a network share that is slow or gone, it can take a long time - runs on another thread,
+            // so the window answers and the probes go on being timed meanwhile. The button is off until it is over, so that two reports do
+            // not run at once.
+            var measures = ReportAnonymizer.MaskEntries(masked, pings);
             string target = dialog.FileName;
             bool archive = dialog.FilterIndex == 2;
             btnReport.Enabled = false;

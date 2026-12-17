@@ -96,12 +96,13 @@ namespace PingTool
         // The mark of a row that is a remark and not a ping.
         public const string CommentMark = "#";
 
-        // A note of the person ("Mark an event") kept in the file, as a remark row: "# note {json}" in the first field, the other four empty,
-        // so that a reader that does not know notes skips it like the other remarks. Queued for the automatic log as a LogEntry with this
+        // A note of the person ("Mark an event") kept in the file, as a remark row: "# note " and its JSON, percent-encoded, in the first field,
+        // the other four empty, so that a reader that does not know notes skips it like the other remarks. Encoded because JSON holds quotes
+        // and commas: the field would be put in quotes and the line would not begin with the mark (see IncompleteRow). Queued for the automatic log as a LogEntry with this
         // status (its Host says which file takes it, its Detail is the JSON of NetworkEvent.ToRemark): never a ping, never in the counts.
         public const string NoteStatus = "#note";
 
-        public static string NoteRow(string json) => Field(CommentMark + " " + NetworkEvent.RemarkTag + json) + ",,,,";
+        public static string NoteRow(string json) => Field(CommentMark + " " + NetworkEvent.RemarkTag + Uri.EscapeDataString(json)) + ",,,,";
 
         // One row, shared by the export and the automatic log so the two files read the same.
         public static string CsvLine(LogEntry e) => e.Status == NoteStatus ? NoteRow(e.Detail) : string.Join(",",

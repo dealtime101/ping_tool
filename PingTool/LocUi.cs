@@ -97,7 +97,7 @@ namespace PingTool
             ["ui.msg.deleteprofile"] = ("Delete the profile \"{0}\"?", "Supprimer le profil « {0} » ?"),
             ["ui.msg.noprofile"] = ("No profile saved yet: set up the targets and settings, then Save a profile first.", "Aucun profil enregistré : réglez les cibles et les paramètres, puis enregistrez d'abord un profil."),
             ["ui.dlg.profilesfilter"] = ("PingTool profiles (*.json)|*.json", "Profils PingTool (*.json)|*.json"),
-            ["ui.dlg.profilesfilter.all"] = ("Profiles and lists of targets (*.json, *.csv, *.txt)|*.json;*.csv;*.tsv;*.txt|All files (*.*)|*.*", "Profils et listes de cibles (*.json, *.csv, *.txt)|*.json;*.csv;*.tsv;*.txt|Tous les fichiers (*.*)|*.*"),
+            ["ui.dlg.profilesfilter.all"] = ("Profiles and lists of targets (*.json, *.csv, *.tsv, *.txt)|*.json;*.csv;*.tsv;*.txt|All files (*.*)|*.*", "Profils et listes de cibles (*.json, *.csv, *.tsv, *.txt)|*.json;*.csv;*.tsv;*.txt|Tous les fichiers (*.*)|*.*"),
             ["ui.msg.list"] = ("Save these targets ({0}) as the profile \"{1}\", with the interval and the limits of the window?\n\n{2}", "Enregistrer ces cibles ({0}) comme profil « {1} », avec l'intervalle et les limites de la fenêtre ?\n\n{2}"),
             ["ui.msg.list.more"] = ("... and {0} more", "... et {0} de plus"),
             ["ui.msg.list.rejected"] = ("\n\nLines left out ({0}):\n{1}", "\n\nLignes écartées ({0}) :\n{1}"),
@@ -144,7 +144,7 @@ namespace PingTool
             ["ui.lv.title"] = ("PingTool - Log", "PingTool - Journal"),
             ["ui.lv.span"] = ("{0} to {1} ({2})", "{0} au {1} ({2})"),
             ["ui.lv.counts"] = ("{0} pings on {1}: {2}{3}", "{0} pings sur {1} : {2}{3}"),
-            ["ui.lv.limits"] = ("Incidents are detected again from the pings with the default limits (slow above {0} ms, loss at least {1} %, down after {2} failures): the log does not record the ones used at the time.",
+            ["ui.lv.limits"] = ("Incidents are detected again from the pings with the default limits (slow above {0} ms, loss at least {1}%, down after {2} failures): the log does not record the ones used at the time.",
                 "Les incidents sont détectés de nouveau à partir des pings, avec les limites par défaut (lent au-dessus de {0} ms, perte d'au moins {1} %, panne après {2} échecs) : le journal n'enregistre pas celles de l'époque."),
             ["ui.lv.an"] = ("The log that was opened", "Le journal ouvert"),
             ["ui.lv.timeline"] = ("Session timeline...", "Chronologie de la session..."),
@@ -159,7 +159,7 @@ namespace PingTool
 
             // ---- --wifi-check
             ["ui.wifi.title"] = ("PingTool - Wi-Fi check", "PingTool - Contrôle du Wi-Fi"),
-            ["ui.wifi.read"] = ("What PingTool reads of the Wi-Fi connection:\n\nNetwork (SSID): {0}\nAccess point (BSSID): {1}\nSignal: {2} %\n\nCompare with the output of: netsh wlan show interfaces\n(SSID, BSSID and Signal must be the same; the signal can differ by a few points between two readings).",
+            ["ui.wifi.read"] = ("What PingTool reads of the Wi-Fi connection:\n\nNetwork (SSID): {0}\nAccess point (BSSID): {1}\nSignal: {2}%\n\nCompare with the output of: netsh wlan show interfaces\n(SSID, BSSID and Signal must be the same; the signal can differ by a few points between two readings).",
                 "Ce que PingTool lit de la connexion Wi-Fi :\n\nRéseau (SSID) : {0}\nPoint d'accès (BSSID) : {1}\nSignal : {2} %\n\nComparez avec la sortie de : netsh wlan show interfaces\n(SSID, BSSID et Signal doivent être les mêmes ; le signal peut différer de quelques points entre deux lectures)."),
             ["ui.wifi.none"] = ("Not connected to a Wi-Fi network (or no Wi-Fi on this PC): there is nothing to read.", "Pas connecté à un réseau Wi-Fi (ou pas de Wi-Fi sur ce PC) : il n'y a rien à lire."),
 

@@ -7,7 +7,7 @@ namespace PingTool
 
     // PingTool without a window ("--headless --duration 8h --report night.html"): for the Task Scheduler or a script. It probes the targets
     // with the same probes, monitor, incident detection and report as the window, for the given time, writes the report and says by its
-    // exit code whether anything went wrong: 0 = no incident, 1 = at least one outage or slowdown, 2 = it could not run.
+    // exit code whether anything went wrong: 0 = no incident (outside maintenance windows), 1 = at least one outage or slowdown, 2 = it could not run.
     internal static class HeadlessRunner
     {
         public const int OkCode = 0, IncidentCode = 1, ErrorCode = 2;
@@ -137,7 +137,8 @@ namespace PingTool
 
             using var run = CancellationTokenSource.CreateLinkedTokenSource(stop);
             run.CancelAfter(duration);
-            int alertProblemSaid = 0;   // 1 once the error output has been told that an alert failed
+            bool faultTold = false;   // a fault was there outside the maintenance windows (one that began in a window and outlived it included)
+            int alertProblemSaid = 0;  // 1 once the error output has been told that an alert failed
 
             async Task Loop(HostSession session, ProbeTarget target)
             {
@@ -170,6 +171,7 @@ namespace PingTool
                         incidents.Observe(now, session.Address, ping, session.LastFailure, change, session.Monitor.WindowLossPercent, session.Monitor.WindowAvgMs);
                         // In a maintenance window the incident is recorded (marked planned) but nobody is told, until it ends (see Due).
                         var due = session.Due(maintenance.IsActive(now));
+                        if (due is HostChange.Down or HostChange.Degraded) faultTold = true;
                         if (due != HostChange.None && alert is not null)
                         {
                             TimeSpan? outage = due == HostChange.Up
@@ -252,7 +254,9 @@ namespace PingTool
                 ? Loc.T("hl.noprobe")
                 : Loc.T("hl.summary", sent, sessions.Count, IncidentLog.FormatDuration(report.GeneratedAt - start), report.IncidentSummary)
                     + (finalWritten ? "" : Loc.T("hl.notwritten"));
-            int code = sent == 0 || !finalWritten ? ErrorCode : incidents.Incidents.Count > 0 ? IncidentCode : OkCode;
+            // What stayed inside a maintenance window was expected: it is in the report, but a task that runs through one every night must not
+            // come out as a fault every night.
+            int code = sent == 0 || !finalWritten ? ErrorCode : faultTold || incidents.Incidents.Any(i => !i.Planned) ? IncidentCode : OkCode;
             return new HeadlessResult(code, summary, report);
         }
     }
