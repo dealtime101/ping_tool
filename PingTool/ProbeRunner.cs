@@ -379,7 +379,7 @@ namespace PingTool
                         : "The page answered but does not contain the expected text (a maintenance page, an error page or a captive portal)"), null);
             }
 
-            if (t.Json is { } wantedJson && body is not null && JsonProblem(body, bodyLength, bodyCut, wantedJson) is { } problem)
+            if (t.Json is { } wantedJson && body is not null && JsonProblem(body, bodyLength, bodyCut, wantedJson, response.Content.Headers.ContentType?.CharSet) is { } problem)
                 return new ProbeOutcome(-1, new PingFailure("JSON", problem), null);
 
             string? warning = CertEndOf(request, t, out DateTime end)
@@ -396,11 +396,12 @@ namespace PingTool
         }
 
         // Null when the body holds the expected value at the path; otherwise what is wrong, never the body itself (it is not kept).
-        internal static string? JsonProblem(byte[] body, int count, bool truncated, JsonExpect expected)
+        // Decoded first, like the page #contains= searches: given bytes, JsonDocument takes only UTF-8 without a byte order mark.
+        internal static string? JsonProblem(byte[] body, int count, bool truncated, JsonExpect expected, string? charset = null)
         {
             if (truncated) return $"The body fills the {MaxBodyBytes / 1024} KiB that are read and may go on, so it cannot be checked as JSON";
             System.Text.Json.JsonElement node;
-            try { node = System.Text.Json.JsonDocument.Parse(body.AsMemory(0, count)).RootElement; }
+            try { node = System.Text.Json.JsonDocument.Parse(Decode(body, count, charset)).RootElement; }
             catch (System.Text.Json.JsonException) { return "The body is not valid JSON (an HTML page, a login page or a captive portal?)"; }
 
             foreach (string step in expected.Path.Split('.'))
