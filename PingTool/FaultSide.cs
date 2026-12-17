@@ -49,8 +49,8 @@ namespace PingTool
 
         private static Seen Read(HostReport x, bool fromLog, List<Incident> incidents)
         {
-            ProbeTarget.TryParse(x.Address, out var probe, out _);
-            if (!IPAddress.TryParse(x.IpText[(x.IpText.LastIndexOf(' ') + 1)..], out var ip)) IPAddress.TryParse(probe?.Host, out ip);
+            _ = ProbeTarget.TryParse(x.Address, out var probe, out _);   // null when it is not a target: handled below
+            if (!IPAddress.TryParse(x.IpText[(x.IpText.LastIndexOf(' ') + 1)..], out var ip)) _ = IPAddress.TryParse(probe?.Host, out ip);   // null for a name
             return new Seen(x, ZoneOf(ip, fromLog), ip?.ToString() ?? probe?.Host ?? x.Address, probe?.Kind == ProbeKind.Dns, incidents);
         }
 
