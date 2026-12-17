@@ -72,8 +72,8 @@ namespace PingTool
                 ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 316), Size = new Size(396, 92), AccessibleName = Loc.T("ui.sc.help.an"),
             });
 
-            var create = new Button { Text = Loc.T("ui.sc.create"), Location = new Point(230, 412), Size = new Size(84, 28) };
-            var cancel = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.Cancel, Location = new Point(324, 412), Size = new Size(84, 28) };
+            var create = new Button { Text = Loc.T("ui.sc.create"), Location = new Point(230, 412), Size = new Size(84, 28), UseVisualStyleBackColor = true };
+            var cancel = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.Cancel, Location = new Point(324, 412), Size = new Size(84, 28), UseVisualStyleBackColor = true };
             AcceptButton = create;
             CancelButton = cancel;
             Controls.Add(create);

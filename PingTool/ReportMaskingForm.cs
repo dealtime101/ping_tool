@@ -43,8 +43,8 @@ namespace PingTool
                 ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 230), Size = new Size(396, 34), AccessibleName = Loc.T("ui.mask.key.an"),
             });
 
-            var ok = new Button { Text = Loc.T("ui.mask.save"), DialogResult = DialogResult.OK, Location = new Point(230, 266), Size = new Size(84, 28) };
-            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(324, 266), Size = new Size(84, 28) };
+            var ok = new Button { Text = Loc.T("ui.mask.save"), DialogResult = DialogResult.OK, Location = new Point(230, 266), Size = new Size(84, 28), UseVisualStyleBackColor = true };
+            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(324, 266), Size = new Size(84, 28), UseVisualStyleBackColor = true };
             AcceptButton = ok;
             CancelButton = cancel;
             Controls.Add(ok);
@@ -52,7 +52,7 @@ namespace PingTool
             ok.Click += (_, _) => Result = Current();
 
             // What the reader will get, before anything is saved: the report with the boxes as they are now, in the browser.
-            var preview = new Button { Text = Loc.T("ui.mask.preview"), Location = new Point(12, 266), Size = new Size(110, 28), AccessibleName = Loc.T("ui.mask.preview.an") };
+            var preview = new Button { Text = Loc.T("ui.mask.preview"), Location = new Point(12, 266), Size = new Size(110, 28), AccessibleName = Loc.T("ui.mask.preview.an"), UseVisualStyleBackColor = true };
             preview.Click += (_, _) => ShowPreview();
             Controls.Add(preview);
 

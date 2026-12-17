@@ -54,11 +54,11 @@ namespace PingTool
                 AccessibleName = Loc.T("ui.lv.an"),
             };
 
-            var timeline = new Button { Text = Loc.T("ui.lv.timeline"), Location = new Point(12, 176), Size = new Size(170, 28) };
-            var incidents = new Button { Text = Loc.T("ui.lv.incidents"), Location = new Point(190, 176), Size = new Size(170, 28) };
-            var report = new Button { Text = Loc.T("ui.lv.report"), Location = new Point(368, 176), Size = new Size(180, 28) };
-            var compare = new Button { Text = Loc.T("ui.lv.compare"), Location = new Point(12, 212), Size = new Size(240, 28) };
-            var close = new Button { Text = Loc.T("ui.lv.close"), DialogResult = DialogResult.Cancel, Location = new Point(458, 212), Size = new Size(90, 28) };
+            var timeline = new Button { Text = Loc.T("ui.lv.timeline"), Location = new Point(12, 176), Size = new Size(170, 28), UseVisualStyleBackColor = true };
+            var incidents = new Button { Text = Loc.T("ui.lv.incidents"), Location = new Point(190, 176), Size = new Size(170, 28), UseVisualStyleBackColor = true };
+            var report = new Button { Text = Loc.T("ui.lv.report"), Location = new Point(368, 176), Size = new Size(180, 28), UseVisualStyleBackColor = true };
+            var compare = new Button { Text = Loc.T("ui.lv.compare"), Location = new Point(12, 212), Size = new Size(240, 28), UseVisualStyleBackColor = true };
+            var close = new Button { Text = Loc.T("ui.lv.close"), DialogResult = DialogResult.Cancel, Location = new Point(458, 212), Size = new Size(90, 28), UseVisualStyleBackColor = true };
             CancelButton = close;
 
             compare.Click += async (_, _) =>

@@ -244,7 +244,7 @@ namespace PingTool
                 ForeColor = Color.Silver, AutoSize = false, Location = new Point(10, 402), Size = new Size(640, 34),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
             };
-            var close = new Button { Text = Loc.T("timeline.close"), DialogResult = DialogResult.Cancel, Location = new Point(660, 408), Size = new Size(90, 28), Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+            var close = new Button { Text = Loc.T("timeline.close"), DialogResult = DialogResult.Cancel, Location = new Point(660, 408), Size = new Size(90, 28), Anchor = AnchorStyles.Bottom | AnchorStyles.Right, UseVisualStyleBackColor = true };   // the system's look: without it a button takes the dark back of the form and keeps its black text
             CancelButton = close;
 
             var list = hosts.ToArray();

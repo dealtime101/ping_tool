@@ -44,7 +44,7 @@ namespace PingTool
             };
             output.Disposed += (_, _) => mono.Dispose();
             var close = new Button { Text = Loc.T("ui.close"), Location = new Point(470, 294), Size = new Size(80, 28), DialogResult = DialogResult.Cancel,
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Right, UseVisualStyleBackColor = true };
             CancelButton = close;
             Controls.Add(output);
             Controls.Add(close);
