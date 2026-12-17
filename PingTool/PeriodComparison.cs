@@ -239,7 +239,7 @@ namespace PingTool
 
                 void Line(string key, string left, string right, string? verdict, string change, bool count = false)
                 {
-                    tables.AppendLine(c, $"<tr><th>{L(key)}</th><td class=\"n\">{E(left)}</td><td class=\"n\">{E(right)}</td><td class=\"{verdict ?? "same"}\">{E(change)}{(verdict is null ? "" : " - " + L("pc." + verdict))}</td></tr>");
+                    tables.AppendLine(c, $"<tr><th>{L(key)}</th><td class=\"n\">{E(left)}</td><td class=\"n\">{E(right)}</td><td class=\"{verdict ?? "same"}\">{E(change)}{(verdict is null ? "" : (change.Length > 0 ? " - " : "") + L("pc." + verdict))}</td></tr>");
                     if (!count) return;
                     if (verdict == "better") better++; else if (verdict == "worse") worse++; else if (verdict == "same") same++;
                 }
@@ -263,8 +263,10 @@ namespace PingTool
                 double downB = b.Availability.TotalDown.TotalSeconds, downA = a.Availability.TotalDown.TotalSeconds;
                 Line("rp.totaldown",Dur(b.Availability.TotalDown), Dur(a.Availability.TotalDown),
                     Verdict(downB, downA * scale, 5), Change(downB, downA, v => IncidentLog.FormatDuration(TimeSpan.FromSeconds(v))), true);
-                Line("rp.longest",Dur(b.Availability.Longest), Dur(a.Availability.Longest),
-                    Verdict(b.Availability.Longest?.TotalSeconds ?? 0, a.Availability.Longest?.TotalSeconds ?? 0, 5), "");
+                // One outage, not a sum: its change is never given per day. No outage at all in both periods: nothing to give.
+                TimeSpan longB = b.Availability.Longest ?? TimeSpan.Zero, longA = a.Availability.Longest ?? TimeSpan.Zero;
+                Line("rp.longest", Dur(b.Availability.Longest), Dur(a.Availability.Longest), Verdict(longB.TotalSeconds, longA.TotalSeconds, 5),
+                    longB == TimeSpan.Zero && longA == TimeSpan.Zero ? "" : (longA >= longB ? "+" : "-") + IncidentLog.FormatDuration((longA - longB).Duration()));
                 Line("rp.pingloss", Loss(b.LossPercent), Loss(a.LossPercent), Verdict(b.LossPercent, a.LossPercent, 0.5), Diff(b.LossPercent, a.LossPercent, points), true);
                 Line("pc.avg",N(b.Avg, " ms"), N(a.Avg, " ms"), Verdict(b.Avg, a.Avg, 2), Diff(b.Avg, a.Avg, " ms"), true);
                 Line("pc.p50",N(b.P50, " ms"), N(a.P50, " ms"), Verdict(b.P50, a.P50, 2), Diff(b.P50, a.P50, " ms"));

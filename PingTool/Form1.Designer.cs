@@ -208,7 +208,7 @@
             //
             lblSlow.AutoSize = true;
             lblSlow.ForeColor = Color.White;
-            lblSlow.Location = new Point(30, 417);
+            lblSlow.Location = new Point(30, 420);
             lblSlow.Name = "lblSlow";
             lblSlow.TabIndex = 14;
             lblSlow.Text = "S&low above (ms)";
@@ -216,7 +216,7 @@
             // numSlow
             //
             numSlow.AccessibleName = "Slow above (ms)";
-            numSlow.Location = new Point(30, 435);
+            numSlow.Location = new Point(30, 438);
             numSlow.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
             numSlow.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numSlow.Name = "numSlow";
@@ -228,7 +228,7 @@
             //
             lblLoss.AutoSize = true;
             lblLoss.ForeColor = Color.White;
-            lblLoss.Location = new Point(125, 417);
+            lblLoss.Location = new Point(125, 420);
             lblLoss.Name = "lblLoss";
             lblLoss.TabIndex = 16;
             lblLoss.Text = "L&oss at least (%)";
@@ -236,7 +236,7 @@
             // numLoss
             //
             numLoss.AccessibleName = "Loss at least (%)";
-            numLoss.Location = new Point(125, 435);
+            numLoss.Location = new Point(125, 438);
             numLoss.Maximum = new decimal(new int[] { 100, 0, 0, 0 });
             numLoss.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numLoss.Name = "numLoss";
@@ -288,9 +288,10 @@
             // lblDownAfter
             //
             // Two lines, so that the unit fits in the narrow column: "Down after" over "(pings)" (the label of the next column is at 125).
+            // It starts where the packet size box above it ends (385 + 23).
             lblDownAfter.AutoSize = false;
             lblDownAfter.ForeColor = Color.White;
-            lblDownAfter.Location = new Point(225, 405);
+            lblDownAfter.Location = new Point(225, 408);
             lblDownAfter.Size = new Size(75, 30);
             lblDownAfter.TextAlign = ContentAlignment.BottomLeft;
             lblDownAfter.Name = "lblDownAfter";
@@ -300,7 +301,7 @@
             // numDownAfter
             //
             numDownAfter.AccessibleName = "Down after (consecutive failed pings)";
-            numDownAfter.Location = new Point(225, 435);
+            numDownAfter.Location = new Point(225, 438);
             numDownAfter.Maximum = new decimal(new int[] { 20, 0, 0, 0 });
             numDownAfter.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numDownAfter.Name = "numDownAfter";
