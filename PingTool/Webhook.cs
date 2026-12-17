@@ -9,7 +9,8 @@ namespace PingTool
     // One alert, as the webhooks receive it.
     internal sealed record WebhookEvent(string Host, HostChange Change, string Text, TimeSpan? Outage, DateTimeOffset Time);
 
-    internal sealed record WebhookResult(string Label, bool Ok, string Detail);
+    // RetryAfter: how long the receiver asked to be left alone with its last refusal, null when it did not.
+    internal sealed record WebhookResult(string Label, bool Ok, string Detail, TimeSpan? RetryAfter = null);
 
     internal static class WebhookTest
     {
@@ -197,7 +198,7 @@ namespace PingTool
         private readonly string version;
         private readonly TimeSpan timeout;
         private readonly TimeSpan[] retryDelays;
-        private readonly CancellationTokenSource stop = new();
+        private readonly CancellationTokenSource stop = new(), closing = new();   // closing: ends the pauses only, stop: the deliveries too
         private readonly List<Task> workers = new();
 
         // (label, reason) once a webhook has given up on an alert. Raised from a background thread.
@@ -278,6 +279,13 @@ namespace PingTool
                     var result = await DeliverAsync(target.Label, target.Url, e, stop.Token);
                     // A delivery cut short because the sender is being closed did not fail: the user quit, nothing is wrong with the receiver.
                     if (!result.Ok && !stop.IsCancellationRequested) RaiseFailed(result.Label, result.Detail);
+                    // The next alert would be refused as well inside the time the receiver asked for, and lost: it waits in the queue. When the
+                    // program is closed there is no later: what is queued is tried at once.
+                    if (result.RetryAfter is { } wait)
+                    {
+                        try { await Task.Delay(wait < MaxPause ? wait : MaxPause, closing.Token); }
+                        catch (OperationCanceledException) { }
+                    }
                 }
             }
             catch (OperationCanceledException)
@@ -317,8 +325,11 @@ namespace PingTool
                 if (!retry || token.IsCancellationRequested) break;
             }
 
-            return new WebhookResult(label, false, last);
+            return new WebhookResult(label, false, last, wait > TimeSpan.Zero ? wait : null);
         }
+
+        // The longest the queue of a webhook is held for a Retry-After (a date years ahead is a mistake of the receiver).
+        public static readonly TimeSpan MaxPause = TimeSpan.FromHours(24);
 
         // The longest a Retry-After is obeyed: one webhook waits in its own worker, and a receiver that asks for an hour must not hold
         // up (and fill) the queue behind it nor the closing of PingTool. A longer one is NOT cut down to this (that would send the retry
@@ -354,7 +365,7 @@ namespace PingTool
                 bool transient = code >= 500 || response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.RequestTimeout;
                 string what = "HTTP " + code.ToString(CultureInfo.InvariantCulture);
                 var asked = transient ? RetryAfterOf(response.Headers.RetryAfter, DateTimeOffset.UtcNow) : null;
-                if (asked is { } w && w > MaxRetryAfter) return (false, false, TooLongDetail(what, w), null);   // a retry before that would only be refused again
+                if (asked is { } w && w > MaxRetryAfter) return (false, false, TooLongDetail(what, w), w);   // a retry before that would only be refused again
                 return (false, transient, what, asked);
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
@@ -390,6 +401,7 @@ namespace PingTool
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
 
             foreach (var target in targets) target.Queue.Writer.TryComplete();   // no new alert; the workers send what is queued, then end
+            closing.Cancel();
             try { Task.WaitAll(workers.ToArray(), closeGrace); }
             catch (AggregateException) { /* a worker that ended badly has nothing more to say */ }
 
@@ -398,6 +410,7 @@ namespace PingTool
             catch (AggregateException) { /* workers end by cancellation */ }
             http.Dispose();
             stop.Dispose();
+            closing.Dispose();
         }
     }
 }
