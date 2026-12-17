@@ -1954,7 +1954,7 @@ namespace PingTool
                 : GraphLayout.Build(s.Samples, Width, Height, top, MaxSamples);
 
             var color = palette.Series(index, s.Color);
-            using var line = new Pen(color, 1.5f) { DashStyle = LinePatterns[palette.Dash(index)] };
+            using var line = new Pen(color, palette.Width(index)) { DashStyle = LinePatterns[palette.Dash(index)] };
             // Alone, a loss is red; compared, it keeps its host's colour so you can tell whose it is.
             using var lost = new Pen(palette.Loss(compare, color), 2f);
             using var dot = new SolidBrush(color);
@@ -1998,9 +1998,10 @@ namespace PingTool
                 using var brush = new SolidBrush(color);
                 float x = Width - g.MeasureString(name, Font).Width - 2;
                 g.DrawString(name, Font, brush, x, y);
-                using var sample = new Pen(color, 1.5f) { DashStyle = LinePatterns[palette.Dash(i)] };
-                g.DrawLine(sample, x - 22, y + Font.Height / 2f, x - 4, y + Font.Height / 2f);
-                rowLefts.Add(x - 22);
+                using var sample = new Pen(color, palette.Width(i)) { DashStyle = LinePatterns[palette.Dash(i)] };
+                float left = x - 4 - palette.SampleLength;
+                g.DrawLine(sample, left, y + Font.Height / 2f, x - 4, y + Font.Height / 2f);
+                rowLefts.Add(left);
                 y += Font.Height;
             }
 
