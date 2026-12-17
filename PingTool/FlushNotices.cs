@@ -21,10 +21,11 @@ namespace PingTool
             else if (!warned && !closing)
             {
                 warned = true;
-                balloons.Add(Loc.T("log.notwritten", lastError ?? "") + (dropNote is { } lost ? " " + lost : ""));
-                // The drops are in this balloon, with the cause: a second one made of the note alone would replace it at once, and the
-                // cause with it. They are counted as said, for the failure that is going on.
-                if (dropNote is not null) { reported = dropped; dropWarned = true; }
+                // The new drops are in this balloon, with the cause: a second one made of the note alone would replace it at once, and the
+                // cause with it. They are counted as said, for the failure that is going on. Those of an earlier failure were said then.
+                bool news = dropNote is not null && dropped > reported;
+                balloons.Add(Loc.T("log.notwritten", lastError ?? "") + (news ? " " + dropNote : ""));
+                if (news) { reported = dropped; dropWarned = true; }
             }
 
             // Pings that were thrown away because the folder stayed unwritable too long, never silently: said when it first happens,
