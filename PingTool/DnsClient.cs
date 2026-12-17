@@ -81,9 +81,10 @@ namespace PingTool
                     case 2 or 5: records.Add(ReadName(p, data, n)); break;
                     case 15 when length > 2: records.Add((p[data] << 8 | p[data + 1]).ToString(CultureInfo.InvariantCulture) + " " + ReadName(p, data + 2, n)); break;
                     case 16:
-                        var text = new StringBuilder();
-                        for (int s = data; s < data + length && s < n; s += 1 + p[s]) text.Append(Encoding.UTF8.GetString(p, s + 1, Math.Min(p[s], n - s - 1)));
-                        records.Add(text.ToString());
+                        // Decoded once, all the segments together: a character can begin in one and end in the next.
+                        var text = new MemoryStream(length);
+                        for (int s = data; s < data + length && s < n; s += 1 + p[s]) text.Write(p, s + 1, Math.Min(p[s], n - s - 1));
+                        records.Add(Encoding.UTF8.GetString(text.ToArray()));
                         break;
                 }
             }

@@ -195,11 +195,27 @@ namespace PingTool
             }
         }
 
+        private readonly Dictionary<string, LoggedSettings> settingsOf = new(StringComparer.Ordinal);   // by host, the last ones given. Under `queue`.
+
+        // What a target is measured with from now on (at each Start).
+        public void AddSettings(LoggedSettings settings)
+        {
+            lock (queue) settingsOf[settings.Host] = settings;
+            Add(settings.ToEntry());
+        }
+
         // On the window's thread: it is also the only one that writes Dropped, DroppedFrom and DroppedTo.
         public void Add(LogEntry entry)
         {
             lock (queue)
             {
+                // The first ping of a day opens a new file: the settings in use are written there again, so that each file says its own.
+                if (settingsOf.TryGetValue(entry.Host, out var s) && entry.Time.Date > s.Time.Date && entry.Status != PingLog.NoteStatus)
+                {
+                    settingsOf[entry.Host] = s = s with { Time = entry.Time };
+                    pending.Add(s.ToEntry());
+                }
+
                 pending.Add(entry);
                 // While a full batch is being written, the pings that arrive are kept too, up to as many again: the batch may be on the disk a
                 // moment later, and dropping them would make a hole in a log that had room. The first ping after the write holds the limit again.

@@ -35,10 +35,13 @@ namespace PingTool
             Controls.Add(text);
 
             Controls.Add(new Label { Text = Loc.T("ui.mk.time"), ForeColor = Color.White, AutoSize = true, Location = new Point(12, 70) });
+            // To the second, shown: what is recorded is exactly what is read here.
+            var now = DateTime.Now;
+            now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond));
             when = new DateTimePicker
             {
-                Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd HH:mm", Location = new Point(12, 90), Size = new Size(170, 23),
-                MaxDate = DateTime.Now.AddMinutes(1), Value = DateTime.Now, AccessibleName = Loc.T("ui.mk.time.an"),
+                Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd HH:mm:ss", Location = new Point(12, 90), Size = new Size(170, 23),
+                MaxDate = now.AddMinutes(1), Value = now, AccessibleName = Loc.T("ui.mk.time.an"),
             };
             Controls.Add(when);
 

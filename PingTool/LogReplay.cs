@@ -25,10 +25,15 @@ namespace PingTool
 
         // notes: the notes of the person (Mark an event) that the file keeps as remark rows, in the order of the file; a remark that is not a
         // well formed note is just a remark.
-        public static bool TryParse(string csv, out List<LogEntry> entries, out List<NetworkEvent> notes, out string error)
+        public static bool TryParse(string csv, out List<LogEntry> entries, out List<NetworkEvent> notes, out string error) =>
+            TryParse(csv, out entries, out notes, out _, out error);
+
+        // settings: what the targets were measured with, for the files that say it (see LoggedSettings); at most MaxNotes rows too.
+        public static bool TryParse(string csv, out List<LogEntry> entries, out List<NetworkEvent> notes, out List<LoggedSettings> settings, out string error)
         {
             entries = new List<LogEntry>();
             notes = new List<NetworkEvent>();
+            settings = new List<LoggedSettings>();
             error = "";
             // Row by row: a file that is far too big (or that is not a log at all) is refused at the limit, not after every row of it has
             // been turned into a list of strings.
@@ -55,6 +60,9 @@ namespace PingTool
                     string notePrefix = PingLog.CommentMark + " " + NetworkEvent.RemarkTag;
                     if (r[0].StartsWith(notePrefix, StringComparison.Ordinal) && notes.Count < MaxNotes && NetworkEvent.FromRemark(r[0][notePrefix.Length..]) is { } note)
                         notes.Add(note);
+                    string settingsPrefix = PingLog.CommentMark + " " + LoggedSettings.RemarkTag;
+                    if (r[0].StartsWith(settingsPrefix, StringComparison.Ordinal) && settings.Count < MaxNotes && LoggedSettings.FromRemark(r[0][settingsPrefix.Length..]) is { } measuredWith)
+                        settings.Add(measuredWith);
                     continue;
                 }
                 if (r.Count != 5) { error = $"Line {line}: expected 5 fields, found {r.Count}."; return false; }
@@ -159,12 +167,12 @@ namespace PingTool
     // DuplicatesRemoved = identical pings that were present more than once in what was loaded and counted once.
     // Notes = the notes of the person that the files kept (Mark an event), the same one found in several files counted once.
     internal sealed record ReplayResult(Dictionary<string, HostSession> Sessions, IncidentLog Incidents, DateTimeOffset From, DateTimeOffset To, int DuplicatesRemoved = 0,
-        IReadOnlyList<NetworkEvent>? Notes = null);
+        IReadOnlyList<NetworkEvent>? Notes = null, IReadOnlyList<LoggedSettings>? Settings = null);   // Settings: what the files say the targets were measured with
 
     internal static class LogReplay
     {
         // The pings go through the same HostMonitor and IncidentLog as live ones, in time order (a stable sort: two pings
-        // of one instant keep the order of the file). The thresholds are the defaults: the log does not say which were used.
+        // of one instant keep the order of the file). The thresholds are the defaults, whatever the log says was used: every log is read in the same way.
         // At least one ping: a replay has a first and a last time, and a window that opens it needs a host to show. The reader
         // (PingLogReader.TryParse) refuses a log with no ping, so the callers always have one; a caller that does not gets this said.
         public static ReplayResult Run(IReadOnlyCollection<LogEntry> entries)

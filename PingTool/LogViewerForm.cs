@@ -104,7 +104,7 @@ namespace PingTool
                 using var ask = new ComparePeriodsForm(sources, replay.From, replay.To, replay.Sessions.Keys.ToList(), otherName, other.From, other.To, other.Sessions.Keys.ToList());
                 if (ask.ShowDialog(this) != DialogResult.OK || ask.Result is not { } choice) return;
 
-                string? html = PeriodComparison.BuildFor(sources, entries, otherName, otherEntries, choice, DateTimeOffset.Now, out string? emptyLog, out var key);
+                string? html = PeriodComparison.BuildFor(sources, entries, otherName, otherEntries, choice, DateTimeOffset.Now, out string? emptyLog, out var key, replay.Settings, other.Settings);
                 if (html is null) { ShowError(Loc.T("ui.cmp.nothing", emptyLog ?? "")); return; }
 
                 using var save = new SaveFileDialog { Filter = Loc.T("ui.dlg.htmlfilter"), FileName = $"pingtool-comparison-{DateTime.Now:yyyyMMdd-HHmmss}.html" };

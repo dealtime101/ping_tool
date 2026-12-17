@@ -67,15 +67,17 @@ namespace PingTool
         public List<string> Webhooks { get; set; } = new();
 
         // "Webhooks" as the file holds it. Reading: encrypted or typed by hand, Normalize sorts them out. Writing: encrypted, and the ones
-        // this user cannot decrypt as they were (the file may be shared with the PC or the user that can).
+        // this user cannot decrypt as they were (the file may be shared with the PC or the user that can). Those refused stay too:
+        // one too many is encrypted like the others, one with a typing mistake is not, since the person has to read it to correct it.
         [JsonPropertyName("Webhooks")]
         public List<string> StoredWebhooks
         {
-            get => Webhooks.Select(SecretText.Protect).Concat(lockedWebhooks).ToList();
+            get => Webhooks.Select(SecretText.Protect).Concat(refusedWebhooks).Concat(lockedWebhooks).ToList();
             set => Webhooks = value;
         }
 
         private List<string> lockedWebhooks = new();
+        private List<string> refusedWebhooks = new();
         public string LogFolder { get; set; } = "";
 
         // A host is "degraded" when the last 10 pings show this much loss or this
@@ -87,6 +89,8 @@ namespace PingTool
         // Several targets going down (or coming back) within this many seconds are told as ONE alert (see AlertGrouper); 0 = each on its own.
         // Edited in settings.json.
         public int AlertGroupSeconds { get; set; }
+        // The box of the window was unticked: each alert on its own, and AlertGroupSeconds keeps the length the user chose.
+        public bool AlertGroupOff { get; set; }
         // Times when a fault is expected, such as "Sat,Sun 00:00-06:00" or "Mon-Fri 02:00-03:30" (see MaintenanceWindows): no alert is
         // raised in them, and an incident that begins in one is marked planned. Edited in settings.json.
         public List<string> Maintenance { get; set; } = new();
@@ -261,13 +265,14 @@ namespace PingTool
                 else lockedWebhooks.Add(stored);
             }
             var good = readable.Where(w => WebhookPayload.TryParseUrl(w, out _)).Distinct(StringComparer.Ordinal).Take(MaxWebhooks).ToList();
+            refusedWebhooks = readable.Except(good, StringComparer.Ordinal).Select(w => WebhookPayload.TryParseUrl(w, out _) ? SecretText.Protect(w) : w).ToList();
             WebhooksIgnored = raw.Count - good.Count;
             if (good.Count < readable.Count)
                 AddProblem(Loc.Count("st.webhooks", readable.Count - good.Count, MaxWebhooks));
             if (lockedWebhooks.Count > 0)
                 AddProblem(Loc.Count("st.weblocked", lockedWebhooks.Count));
             Webhooks = good;
-            CrashLog.KnowSecrets(good);   // an exception text must never carry one of them into crash.log
+            CrashLog.KnowSecrets(readable);   // an exception text must never carry one of them into crash.log
             Maintenance = (Maintenance ?? new List<string>()).Where(w => !string.IsNullOrWhiteSpace(w)).Select(w => w.Trim()).ToList();
             MaintenanceWindows.Parse(Maintenance, out var badWindows);
             if (badWindows.Count > 0)

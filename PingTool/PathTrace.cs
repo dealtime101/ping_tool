@@ -305,8 +305,9 @@ namespace PingTool
         // probe's own failure, said as such, not a verdict on the network.
         // The time is the one the ICMP exchange reports (RoundtripTime), for the destination and the routers alike, so that two hops of one
         // route are measured by the same clock; the stopwatch around the call (which also counts our own scheduling) only stands in when the
-        // system reports 0, as some platforms do for routers.
-        internal static HopReply Classify(IPStatus status, IPAddress? address, long roundtripMs, long measuredMs) => ClassifyWith(status, address, roundtripMs > 0 ? roundtripMs : measuredMs);
+        // system reports 0 for a router, as some platforms do. From the destination itself 0 is a measure: it answered in less than 1 ms.
+        internal static HopReply Classify(IPStatus status, IPAddress? address, long roundtripMs, long measuredMs) =>
+            ClassifyWith(status, address, roundtripMs > 0 || status == IPStatus.Success ? roundtripMs : measuredMs);
 
         private static HopReply ClassifyWith(IPStatus status, IPAddress? address, long ms) => status switch
         {

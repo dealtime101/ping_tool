@@ -6,7 +6,12 @@ namespace PingTool
 {
     // What one target did over one period, measured from its log: the figures a comparison needs.
     internal sealed record HostFigures(string Host, int Pings, double LossPercent, double? Avg, double? P50, double? P95, double? P99,
-        AvailabilityRow Availability, TimeSpan Measured, TimeSpan Gaps);
+        AvailabilityRow Availability, TimeSpan Measured, TimeSpan Gaps)
+    {
+        // What the log says the target was measured with (see LoggedSettings.Between); empty and false for a log that does not say.
+        public IReadOnlyList<RunSettings> Used { get; init; } = Array.Empty<RunSettings>();
+        public bool UsedKnown { get; init; }
+    }
 
     internal sealed record PeriodFigures(string Name, DateTimeOffset From, DateTimeOffset To, int Pings, Dictionary<string, HostFigures> Hosts, HashSet<int> Hours);
 
@@ -23,8 +28,8 @@ namespace PingTool
     internal sealed record ComparisonOptions(IReadOnlyList<HostPair>? Pairs = null, bool Mask = false);
 
     // "Did the new router (the cable, the provider) help?": two periods of logs, side by side per target, with the gain or the loss in
-    // words and the reasons why the comparison may mislead. Targets are paired by address; the logs do not record the probe settings or the
-    // limits used, so both periods are read with the default ones.
+    // words and the reasons why the comparison may mislead. Targets are paired by address. Both periods are read with the default
+    // limits, whatever was used; the probe settings and the limits that the logs record are compared, and what differs is said.
     internal static class PeriodComparison
     {
         public const int FewPings = 30;
@@ -44,7 +49,7 @@ namespace PingTool
         // The page for what the person chose: the part of each log, the pairs made by hand, the order, the mask. Null (with the name of the log that has
         // no ping left in its period) when a period is empty. `key` is what the pseudonyms stand for when the page is masked (empty otherwise).
         public static string? BuildFor(string openedName, IReadOnlyList<LogEntry> opened, string otherName, IReadOnlyList<LogEntry> other, ComparisonChoice choice,
-            DateTimeOffset generated, out string? emptyName, out List<string> key)
+            DateTimeOffset generated, out string? emptyName, out List<string> key, IReadOnlyList<LoggedSettings>? openedSettings = null, IReadOnlyList<LoggedSettings>? otherSettings = null)
         {
             emptyName = null;
             key = new List<string>();
@@ -54,8 +59,10 @@ namespace PingTool
             if (otherEntries.Count == 0) { emptyName = otherName; return null; }
 
             // Masked, the names of the logs (file names can say as much as an address) go too.
-            var mine = Measure(choice.Mask ? Loc.T("pc.opened") : openedName, LogReplay.Run(mineEntries), mineEntries);
-            var theirs = Measure(choice.Mask ? Loc.T("pc.other") : otherName, LogReplay.Run(otherEntries), otherEntries);
+            var renamed = new Dictionary<string, string>(choice.OtherToOpened, TargetKey.Comparer);
+            var theirSettings = otherSettings?.Select(s => renamed.TryGetValue(s.Host, out var to) ? s with { Host = to } : s).ToList();
+            var mine = Measure(choice.Mask ? Loc.T("pc.opened") : openedName, LogReplay.Run(mineEntries), mineEntries, openedSettings);
+            var theirs = Measure(choice.Mask ? Loc.T("pc.other") : otherName, LogReplay.Run(otherEntries), otherEntries, theirSettings);
             var before = choice.OpenedIsBefore ? mine : theirs;
             var after = choice.OpenedIsBefore ? theirs : mine;
             // A pair counts when both of its sides have pings in the period chosen.
@@ -86,7 +93,7 @@ namespace PingTool
             return all.Distinct(TargetKey.Comparer).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        public static PeriodFigures Measure(string name, ReplayResult replay, IReadOnlyCollection<LogEntry> entries)
+        public static PeriodFigures Measure(string name, ReplayResult replay, IReadOnlyCollection<LogEntry> entries, IReadOnlyList<LoggedSettings>? settings = null)
         {
             var ordered = entries.Distinct().OrderBy(e => e.Time).ToList();
             var gapOf = LogReplay.GapLimits(ordered);
@@ -104,8 +111,9 @@ namespace PingTool
 
                 var first = list[0].Time;
                 var last = list[^1].Time;
+                var (used, known) = LoggedSettings.Between(settings ?? Array.Empty<LoggedSettings>(), group.Key, first, last);
                 hosts[group.Key] = new HostFigures(group.Key, list.Count, 100.0 * stats.Lost / Math.Max(1, stats.Samples), stats.Mean, stats.P50, stats.P95, stats.P99,
-                    Availability.For(group.Key, replay.Incidents.Incidents, first, last), last - first - gaps, gaps);
+                    Availability.For(group.Key, replay.Incidents.Incidents, first, last), last - first - gaps, gaps) { Used = used, UsedKnown = known };
             }
 
             return new PeriodFigures(name, replay.From, replay.To, ordered.Count, hosts, hours);
@@ -149,8 +157,37 @@ namespace PingTool
                     said.Add(Loc.T("pc.c.gaps", H(host), Len(b.Gaps), Len(a.Gaps)));
             }
 
-            said.Add(Loc.T("pc.c.settings"));
+            // What the logs say was not the same. One sentence for all the targets that share it: the settings are those of a run, not of a target.
+            var both = before.Hosts.Where(kv => after.Hosts.ContainsKey(kv.Key)).Select(kv => (kv.Value.Host, B: kv.Value, A: after.Hosts[kv.Key])).ToList();
+            foreach (var (key, differences) in new (string, Func<HostFigures, HostFigures, string>)[] { ("pc.c.probe", ProbeDifferences), ("pc.c.limits", LimitDifferences) })
+                foreach (var same in both.Select(x => (x.Host, Text: differences(x.B, x.A))).Where(x => x.Text.Length > 0).GroupBy(x => x.Text, StringComparer.Ordinal))
+                    said.Add(Loc.T(key, string.Join(", ", same.Select(x => H(x.Host))), same.Key));
+
+            said.Add(Loc.T(both.Count > 0 && both.All(x => x.B.UsedKnown && x.A.UsedKnown) ? "pc.c.recorded" : "pc.c.settings"));
             return said;
+        }
+
+        // The packet size is only used by a ping (an address with no "scheme://").
+        private static string ProbeDifferences(HostFigures b, HostFigures a) => Differences(b, a,
+            ("pc.s.interval", s => s.IntervalMs), ("pc.s.timeout", s => s.TimeoutMs), ("pc.s.size", s => b.Host.Contains("://", StringComparison.Ordinal) && a.Host.Contains("://", StringComparison.Ordinal) ? 0 : s.PacketSize));
+
+        private static string LimitDifferences(HostFigures b, HostFigures a) => Differences(b, a,
+            ("pc.s.slow", s => s.DegradedLatencyMs), ("pc.s.loss", s => s.DegradedLossPercent), ("pc.s.down", s => s.DownAfter), ("pc.s.mos", s => s.DegradedMos));
+
+        // "interval 1000 ms, then 5000 ms; ...": the settings whose values are not the same in the two periods (several values in one period: "1000/2000").
+        // Empty when nothing differs or when one of the logs says nothing.
+        private static string Differences(HostFigures before, HostFigures after, params (string Key, Func<RunSettings, double> Value)[] settings)
+        {
+            if (before.Used.Count == 0 || after.Used.Count == 0) return "";
+            var said = new List<string>();
+            foreach (var (key, value) in settings)
+            {
+                string Values(HostFigures f) => string.Join("/", f.Used.Select(value).Distinct().Order().Select(v => v.ToString("0.##", CultureInfo.CurrentCulture)));
+                string b = Values(before), a = Values(after);
+                if (b != a) said.Add(Loc.T(key, b, a));
+            }
+
+            return string.Join("; ", said);
         }
 
         // "better", "worse" or "same" for a figure where LOWER is better (latency, loss, outages, time down). Null when one side has no figure.

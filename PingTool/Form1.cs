@@ -19,6 +19,7 @@ namespace PingTool
         private bool closing;
         private DateTimeOffset runStart = DateTimeOffset.Now;
         private RunSettings? runSettings;   // the probe settings of the run in the list, fixed at Start
+        private List<LoggedSettings> loggedSettings = new();   // the same for each target, with its own limits, as the log files keep them
         private CancellationTokenSource? cts;
         private readonly List<HostSession> sessions = new();
         private HostSession? selected;
@@ -429,7 +430,7 @@ namespace PingTool
             incidents.PlannedWhen = maintenance.IsActive;
             // The box turns the grouping on or off; the length of the window is the one of settings.json (10 s when it was never set).
             groupSeconds = settings.AlertGroupSeconds > 0 ? settings.AlertGroupSeconds : DefaultGroupSeconds;
-            chkGroup.Checked = settings.AlertGroupSeconds > 0;
+            chkGroup.Checked = settings.AlertGroupSeconds > 0 && !settings.AlertGroupOff;
             alertGrouper.WindowSeconds = chkGroup.Checked ? groupSeconds : 0;
             chkGroup.CheckedChanged += (_, _) => alertGrouper.WindowSeconds = chkGroup.Checked ? groupSeconds : 0;
             toolTip.SetToolTip(chkGroup, Loc.T("ui.tip.group", groupSeconds));
@@ -484,7 +485,8 @@ namespace PingTool
             settings.DegradedMos = (double)numMos.Value;
             settings.DownAfter = (int)numDownAfter.Value;
             settings.Alert = chkAlert.Checked;
-            settings.AlertGroupSeconds = chkGroup.Checked ? groupSeconds : 0;
+            if (chkGroup.Checked) settings.AlertGroupSeconds = groupSeconds;
+            settings.AlertGroupOff = !chkGroup.Checked && settings.AlertGroupSeconds > 0;   // never set with 0: seconds typed in the file later then turn it on
             settings.SaveLog = chkSaveLog.Checked;
             settings.Compact = chkCompact.Checked;
             // The size of the full window (what it was before compact mode, when compact now); a maximized window is not a size to keep.
@@ -887,7 +889,7 @@ namespace PingTool
             {
                 // UTF-8 with BOM so Excel reads accented host names correctly.
                 using (var writer = new StreamWriter(dialog.FileName, false, new System.Text.UTF8Encoding(true)))
-                    log.WriteCsv(writer, networkEvents.ToList());   // the notes of the person go with the pings
+                    log.WriteCsv(writer, networkEvents.ToList(), loggedSettings);   // the notes of the person and the settings of the run go with the pings
 
                 // The file is not the whole session once the log has let its oldest pings go: say so.
                 if (log.DroppedNote is string dropped)
@@ -950,6 +952,13 @@ namespace PingTool
                 runSettings = new RunSettings((int)numInterval.Value, (int)numTimeout.Value, (int)numSize.Value, (int)numSlow.Value, (int)numLoss.Value, (int)numDownAfter.Value, (double)numMos.Value);
                 log.Clear();
                 StartAutoLog();
+                // What each target is measured with, for the log files: the limits are its own when it has some.
+                loggedSettings = sessions.Select(s =>
+                {
+                    var (slow, loss, down) = TargetOptions.Effective(s.Options, runSettings.DegradedLatencyMs, runSettings.DegradedLossPercent, runSettings.DownAfter);
+                    return new LoggedSettings(runStart, s.Address, runSettings with { DegradedLatencyMs = slow, DegradedLossPercent = loss, DownAfter = down });
+                }).ToList();
+                foreach (var s in loggedSettings) autoLog?.AddSettings(s);
                 webhookWarned.Clear();
                 noticed.Clear();
                 networkEvents.Clear();
@@ -1542,6 +1551,7 @@ namespace PingTool
         {
             var all = new List<LogEntry>();
             var allNotes = new List<NetworkEvent>();
+            var allSettings = new List<LoggedSettings>();
             foreach (string path in paths)
             {
                 string name = Path.GetFileName(path);
@@ -1556,15 +1566,16 @@ namespace PingTool
                     return (null, null, Loc.T("ui.log.readfail", name, ex.Message));
                 }
 
-                if (!PingLogReader.TryParse(text, out var part, out var partNotes, out string error)) return (null, null, name + ": " + error);
+                if (!PingLogReader.TryParse(text, out var part, out var partNotes, out var partSettings, out string error)) return (null, null, name + ": " + error);
                 all.AddRange(part);
+                allSettings.AddRange(partSettings);
                 allNotes.AddRange(partNotes);
                 if (all.Count > PingLogReader.MaxEntries) return (null, null, Loc.T("ui.log.toomany"));
             }
 
             // A note written to the files of several targets (it applies to all of them) is one note.
             var notes = allNotes.Distinct().Take(PingLogReader.MaxNotes).ToList();
-            return (LogReplay.Run(all) with { Notes = notes }, all, null);
+            return (LogReplay.Run(all) with { Notes = notes, Settings = allSettings.Distinct().ToList() }, all, null);
         }
 
         private void UpdateIncidentButton() =>

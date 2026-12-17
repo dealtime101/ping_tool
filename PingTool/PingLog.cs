@@ -60,8 +60,9 @@ namespace PingTool
 
         public const string CsvHeader = "timestamp,host,status,rtt_ms,detail";
 
-        // notes: the notes of the person, kept in the file as remark rows after the header (see NoteStatus).
-        public void WriteCsv(TextWriter writer, IEnumerable<NetworkEvent>? notes = null)
+        // notes: the notes of the person, kept in the file as remark rows after the header (see NoteStatus). settings: what each target was
+        // measured with, as remark rows too (see LoggedSettings).
+        public void WriteCsv(TextWriter writer, IEnumerable<NetworkEvent>? notes = null, IEnumerable<LoggedSettings>? settings = null)
         {
             // One picture of the log for the whole file, taken now: the entries and the count of those let go go together (the remark under
             // the header must say how many are missing from THESE rows), and the queue is not walked while a slow writer is at work, where a
@@ -80,6 +81,7 @@ namespace PingTool
             // the first and the other four empty, which the reader skips (PingLogReader.CommentMark) and a spreadsheet shows as a line of
             // text; a tool that wants as many fields in every row as the header has them finds them.
             if (letGo > 0) writer.Write(IncompleteRow(letGo) + "\r\n");
+            foreach (var s in settings ?? Array.Empty<LoggedSettings>()) writer.Write(CsvLine(s.ToEntry()) + "\r\n");
             foreach (var note in (notes ?? Array.Empty<NetworkEvent>()).Where(n => n.Note)) writer.Write(NoteRow(note.ToRemark()) + "\r\n");
             foreach (var e in snapshot) writer.Write(CsvLine(e) + "\r\n");
         }
@@ -104,8 +106,13 @@ namespace PingTool
 
         public static string NoteRow(string json) => Field(CommentMark + " " + NetworkEvent.RemarkTag + Uri.EscapeDataString(json)) + ",,,,";
 
+        // The settings of a target (LoggedSettings), as a remark row made and queued in the same way as a note.
+        public const string SettingsStatus = "#settings";
+
+        public static string SettingsRow(string json) => CommentMark + " " + LoggedSettings.RemarkTag + Uri.EscapeDataString(json) + ",,,,";
+
         // One row, shared by the export and the automatic log so the two files read the same.
-        public static string CsvLine(LogEntry e) => e.Status == NoteStatus ? NoteRow(e.Detail) : string.Join(",",
+        public static string CsvLine(LogEntry e) => e.Status == NoteStatus ? NoteRow(e.Detail) : e.Status == SettingsStatus ? SettingsRow(e.Detail) : string.Join(",",
             e.Time.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", CultureInfo.InvariantCulture),
             Field(e.Host),
             Field(e.Status),

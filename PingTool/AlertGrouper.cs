@@ -77,13 +77,15 @@ namespace PingTool
 
         // Targets of a declared service are shown together: "Mail (a, b), c". At most NamesShown targets are named, in a service or not, and the
         // others are counted: "Mail (a, b, c, d) (+26 more)".
+        // `items`: one per target. Two targets of the same name are told apart by their address: "a [10.0.0.1], a [10.0.0.2]".
         private static string Shown(IReadOnlyList<HeldAlert> items)
         {
+            var twice = items.GroupBy(i => i.Name, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
             var shown = new List<string>();
             int left = NamesShown, more = 0;
             foreach (var service in items.GroupBy(i => i.Service ?? "", StringComparer.OrdinalIgnoreCase))
             {
-                var all = service.Select(i => i.Name).Distinct().ToList();
+                var all = service.Select(i => twice.Contains(i.Name) ? $"{i.Name} [{i.Address}]" : i.Name).ToList();
                 var names = all.Take(left).ToList();
                 left -= names.Count;
                 more += all.Count - names.Count;
@@ -98,14 +100,15 @@ namespace PingTool
         // The text of several alerts of one kind told as one: how many, which, and for the targets back up how long the longest outage lasted.
         public static string Summary(IReadOnlyList<HeldAlert> items)
         {
-            var names = items.Select(i => i.Name).Distinct().ToList();
-            string list = Shown(items);
-            if (items[0].Change == HostChange.Down) return Loc.T("alert.group.down", names.Count, list);
+            // Targets are counted by address, as Announce does: two of them can have the same name.
+            var targets = items.DistinctBy(i => i.Address, TargetKey.Comparer).ToList();
+            string list = Shown(targets);
+            if (items[0].Change == HostChange.Down) return Loc.T("alert.group.down", targets.Count, list);
 
             TimeSpan? longest = items.Where(i => i.Outage is not null).Select(i => i.Outage!.Value).DefaultIfEmpty().Max();
             return longest is { } d && d > TimeSpan.Zero
-                ? Loc.T("alert.group.up.after", names.Count, list, IncidentLog.FormatDuration(d))
-                : Loc.T("alert.group.up", names.Count, list);
+                ? Loc.T("alert.group.up.after", targets.Count, list, IncidentLog.FormatDuration(d))
+                : Loc.T("alert.group.up", targets.Count, list);
         }
     }
 }
