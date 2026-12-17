@@ -335,15 +335,28 @@ namespace PingTool
             var clipped = new List<float>();
             float X(DateTimeOffset t) => (float)((t - d.From).Ticks / (double)d.Span.Ticks * width);
 
+            // A column where nothing was sent is not a lost reply: with fewer pings than columns most are. Only a silence breaks the line there,
+            // by the rule of the replay (ten times the usual distance, at least five minutes).
+            var sent = d.Buckets.Where(b => b.Sent > 0).ToList();
+            var steps = sent.Skip(1).Zip(sent, (next, before) => next.Start - before.Start).Order().ToList();
+            var usual = steps.Count == 0 ? TimeSpan.Zero : steps[steps.Count / 2];
+            if (usual <= d.BucketSpan) usual = d.BucketSpan / sent.Select(b => b.Sent).Order().ElementAt(sent.Count / 2);   // several pings to a column
+            var silence = usual * LogReplay.GapFactor > LogReplay.MinGap ? usual * LogReplay.GapFactor : LogReplay.MinGap;
+
             List<GraphPoint>? run = null;
+            DateTimeOffset? lastSent = null;
             foreach (var b in d.Buckets)
             {
+                if (b.Sent == 0) continue;
+                if (b.Start - lastSent - d.BucketSpan > silence) run = null;
+                lastSent = b.Start;
+
                 float x = X(b.Start);
                 if (b.Lost > 0) cells.Add((x, cell, (float)b.Lost / b.Sent));
 
                 if (b.AvgMs is null)
                 {
-                    run = null;   // a column without a reply breaks the average line
+                    run = null;   // pings without a single reply break the average line
                     continue;
                 }
 
