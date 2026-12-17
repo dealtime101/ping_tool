@@ -205,6 +205,10 @@ namespace PingTool
                 incidents.Observe(e.Time, e.Host, ping, session.LastFailure, change, session.Monitor.WindowLossPercent, session.Monitor.WindowAvgMs);
             }
 
+            // The same hole at the end: a target that stopped being measured long before the others did not stay down until the last ping of theirs.
+            foreach (var (host, seen) in lastSeen)
+                if (ordered[^1].Time - seen > gapOf[host]) incidents.CloseOpen(host, seen);
+
             return new ReplayResult(sessions, incidents, ordered[0].Time, ordered[^1].Time, duplicates);
         }
 
