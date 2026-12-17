@@ -348,7 +348,7 @@ namespace PingTool
         [JsonIgnore]
         public int MergedFromOtherWindow { get; private set; }
 
-        private static IDisposable? TakeTurn(string full)
+        private static Turn? TakeTurn(string full)
         {
             try
             {
