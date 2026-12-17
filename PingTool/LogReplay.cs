@@ -156,7 +156,7 @@ namespace PingTool
 
             if (field.Length > 0 || row.Count > 0 || wasQuoted)   // last line without a line break
             {
-                if (quoted) problem ??= "the file ends inside a quoted field: the log was cut short (a crash, a copy that did not finish). Delete this last line and open it again.";
+                if (quoted) problem ??= "a quote opens on this line and never closes: the line is damaged, or the log was cut short there (a crash, a copy that did not finish). Correct or delete this line only, and open the log again.";
                 EndRow();
                 yield return finished!.Value;
             }
@@ -171,6 +171,24 @@ namespace PingTool
 
     internal static class LogReplay
     {
+        // One target written in two ways in the logs ("Server" and "server", "https://site" and "https://site/") is one target, under the
+        // first of its names: everything after groups the pings by name, and would make two of it, or keep only one of the two.
+        public static List<LogEntry> OneSpelling(IEnumerable<LogEntry> entries)
+        {
+            var names = new Dictionary<string, string>(StringComparer.Ordinal);   // as written -> the name kept (a key is computed once per name, not per ping)
+            var first = new Dictionary<string, string>(TargetKey.Comparer);
+            return entries.Select(e =>
+            {
+                if (!names.TryGetValue(e.Host, out var name))
+                {
+                    first.TryAdd(e.Host, e.Host);
+                    names[e.Host] = name = first[e.Host];
+                }
+
+                return name == e.Host ? e : e with { Host = name };
+            }).ToList();
+        }
+
         // The pings go through the same HostMonitor and IncidentLog as live ones, in time order (a stable sort: two pings
         // of one instant keep the order of the file). The thresholds are the defaults, whatever the log says was used: every log is read in the same way.
         // At least one ping: a replay has a first and a last time, and a window that opens it needs a host to show. The reader

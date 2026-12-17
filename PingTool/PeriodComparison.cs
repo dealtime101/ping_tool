@@ -100,7 +100,8 @@ namespace PingTool
             var hosts = new Dictionary<string, HostFigures>(TargetKey.Comparer);
             var hours = new HashSet<int>(ordered.Select(e => e.Time.ToLocalTime().Hour));
 
-            foreach (var group in ordered.GroupBy(e => e.Host, StringComparer.Ordinal))
+            // The rule of the dictionary it fills (a target has one spelling by now, see LogReplay.OneSpelling): a group never replaces another.
+            foreach (var group in ordered.GroupBy(e => e.Host, TargetKey.Comparer))
             {
                 var list = group.ToList();
                 var history = list.Select(e => e.Status == "OK" && e.RttMs is not null ? e.RttMs.Value : -1L).ToList();

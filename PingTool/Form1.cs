@@ -192,7 +192,7 @@ namespace PingTool
                 markItem.Enabled = isRunning;
             };
             lstHosts.ContextMenuStrip = hostMenu;
-            FormClosing += (_, _) =>
+            FormClosing += (_, e) =>
             {
                 // Stop the loops BEFORE FormClosed disposes the notification icon and the
                 // tooltip: a ping answering during the close would touch them (and the
@@ -207,7 +207,7 @@ namespace PingTool
                 System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
                 webhooks?.Dispose();
                 FlushAutoLogAtExit();
-                SaveSettings();
+                SaveSettings(tell: e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing));
             };
         }
 
@@ -472,7 +472,8 @@ namespace PingTool
                 WarnAtLaunch(Loc.Count("ui.msg.refused", refused));
         }
 
-        private void SaveSettings()
+        // tell: false when Windows is closing the session (a box would hold it up; the copy is made all the same).
+        private void SaveSettings(bool tell = true)
         {
             settings.Address = cmbAddress.Text.Trim();
             // What the command line imposed for this launch is not what the user chose: keep the saved values.
@@ -501,6 +502,7 @@ namespace PingTool
             try
             {
                 settings.Save(Settings.DefaultPath);
+                if (tell && settings.KeptCopy is string copy) MessageBox.Show(Loc.T("st.changed", copy), "PingTool");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -696,6 +698,7 @@ namespace PingTool
             var replaced = ProfileExchange.Replaced(settings.Profiles, imported.Profiles);
             string left = imported.ProfilesDropped + imported.TargetsDropped > 0
                 ? Loc.T("ui.msg.leftout", Loc.Count("ui.n.profile", imported.ProfilesDropped), Loc.Count("ui.n.target", imported.TargetsDropped))
+                    + (imported.Problem is null ? "" : "\n" + imported.Problem)
                 : "";
             string question = Loc.Count("ui.msg.import", imported.Profiles.Count)
                 + (replaced.Count > 0 ? Loc.T("ui.msg.replaced", string.Join(", ", replaced)) : "")
@@ -1110,6 +1113,7 @@ namespace PingTool
             var (state, balloons) = FlushNotices.After(new FlushState(autoLogWarned, droppedReported, dropWarned), written, closing,
                 log.LastError, log.DropNote, log.Dropped);
             (autoLogWarned, droppedReported, dropWarned) = (state.Warned, state.Reported, state.DropWarned);
+            if (log.TakeDamagedNote() is string damaged) balloons.Add(damaged);
             foreach (string text in balloons) ShowBalloon(text, ToolTipIcon.Warning);
         }
 
@@ -1573,6 +1577,7 @@ namespace PingTool
                 if (all.Count > PingLogReader.MaxEntries) return (null, null, Loc.T("ui.log.toomany"));
             }
 
+            all = LogReplay.OneSpelling(all);
             // A note written to the files of several targets (it applies to all of them) is one note.
             var notes = allNotes.Distinct().Take(PingLogReader.MaxNotes).ToList();
             return (LogReplay.Run(all) with { Notes = notes, Settings = allSettings.Distinct().ToList() }, all, null);

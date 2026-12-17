@@ -150,6 +150,15 @@ namespace PingTool
         private volatile string? lastError;
         public string? LastError => lastError;
 
+        // The files found with a damaged line since the last time this was asked (see CutPartialLine), as a sentence; null when none was.
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> damaged = new();
+        public string? TakeDamagedNote()
+        {
+            var names = new List<string>();
+            while (damaged.TryDequeue(out var name)) names.Add(name);
+            return names.Count == 0 ? null : Loc.T("log.damaged", string.Join(", ", names));
+        }
+
         // The pings that were thrown away because the folder stayed unwritable too long: how many, and the time they span. The log
         // would otherwise look complete with hours missing.
         public int Dropped { get; private set; }
@@ -335,16 +344,19 @@ namespace PingTool
         // the quotes, to find the last line end that is outside them, so that a crash in the middle of such a field is cut back to the
         // row before it. It is done the first time a file is touched by this run (a crash is what it recovers from, and a crash ends the
         // run); the other flushes only look at the end of the file.
-        internal static void CutPartialLine(string path, bool deep = true)
+        // A quote with no pair further up (a line damaged by hand) turns "inside" and "outside" round for all that follows: what comes after the
+        // "last" line end is then hours of good rows. So only what can be ONE half row is cut; otherwise the quotes are not followed, the end of
+        // the file alone is looked at, and the answer is true: the file has a damaged line, to be said.
+        internal static bool CutPartialLine(string path, bool deep = true)
         {
-            if (!File.Exists(path)) return;
+            if (!File.Exists(path)) return false;
 
             long keep;
             byte[]? tail = null;   // what follows the last line end, when it is short enough to be a row
             using (var read = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
                 long length = read.Length;
-                if (length == 0) return;
+                if (length == 0) return false;
 
                 keep = 0;
                 if (deep) keep = LastRecordEnd(read);
@@ -361,7 +373,7 @@ namespace PingTool
                     }
                 }
 
-                if (keep == length) return;   // ends on a line end: nothing partial
+                if (keep == length) return false;   // ends on a line end: nothing partial
 
                 if (length - keep <= MaxRowBytes)
                 {
@@ -371,20 +383,33 @@ namespace PingTool
                 }
             }
 
+            if (deep && (tail is null || HoldsWholeLines(tail)))
+            {
+                CutPartialLine(path, deep: false);
+                return true;
+            }
+
             // A last row that is COMPLETE but has no line end (the file was opened and saved by an editor or a spreadsheet that does
             // not write a final one) is a real ping: it gets its line end instead of being cut. Only what does not read as a whole row
             // is a half row of a crash. ponytail: a crash that cut only the end of the last field (the detail) leaves a row that still
             // reads as whole, and is kept with its shortened detail.
-            if (tail is not null && IsWholeRow(tail))
+            // Too long to be a row of ours (no tail): it is not known what it is, so it is not removed either.
+            if (tail is null || IsWholeRow(tail))
             {
                 using var end = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-                end.Write(tail[^1] == (byte)'\r' ? "\n"u8 : "\r\n"u8);
-                return;
+                end.Write(tail?[^1] == (byte)'\r' ? "\n"u8 : "\r\n"u8);
+                return false;
             }
 
             using var write = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
             write.SetLength(keep);
+            return false;
         }
+
+        // After its first line, the text has a line that is a ping or a remark by itself: it is not one row cut short.
+        private static bool HoldsWholeLines(byte[] text) =>
+            Encoding.UTF8.GetString(text).Split('\n').Skip(1)
+                .Any(line => line.StartsWith(PingLog.CommentMark, StringComparison.Ordinal) || IsWholeRow(Encoding.UTF8.GetBytes(line)));
 
         // The position after the last line feed that is outside a quoted field (RFC 4180: a quote opens or closes, a doubled one does both
         // and changes nothing); 0 when there is none.
@@ -550,7 +575,7 @@ namespace PingTool
                     // counts as done only once that worked: if reading or repairing it fails, the next try reads it whole again.
                     // Read whole too when the window that had the lock before us died holding it (gate.Abandoned): it may have been writing a
                     // row with a line feed inside a quoted field, and the end of the file alone would take that line feed for the end of a row.
-                    CutPartialLine(path, deep: !touched.Contains(path) || gate.Abandoned);
+                    if (CutPartialLine(path, deep: !touched.Contains(path) || gate.Abandoned)) damaged.Enqueue(Path.GetFileName(path));
                     touched.Add(path);
                     // ReadWrite sharing lets a spreadsheet that does not lock the file read it meanwhile.
                     using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);

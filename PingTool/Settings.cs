@@ -113,9 +113,6 @@ namespace PingTool
         {
             try
             {
-                // What the file is, for a save to find out whether another window wrote it since. Taken BEFORE the reading: a write that comes
-                // in between costs a merge for nothing, whereas taken after, it would pass for read and be wiped out by that save.
-                var before = Stamp(path);
                 string text = File.ReadAllText(path);   // IOException, UnauthorizedAccess and a path NotSupported all come from here: a file problem
                 try
                 {
@@ -123,7 +120,7 @@ namespace PingTool
                     // aside and said, not taken for "nothing to read" (which the next save would replace without a word).
                     var s = JsonSerializer.Deserialize<Settings>(text, ReadOptions) ?? throw new JsonException("The file holds null, not settings.");
                     s.Normalize();
-                    s.stamp = before;
+                    s.known = s.Snapshot();
                     return s;
                 }
                 catch (NotSupportedException ex)
@@ -227,11 +224,11 @@ namespace PingTool
                 catch (IOException) when (File.Exists(target)) { }   // the name was taken: the next one will do
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    throw new IOException("The settings file could not be read when PingTool started and a copy of it could not be made: it was not replaced.", ex);
+                    throw new IOException("The settings file could not be read and a copy of it could not be made: it was not replaced.", ex);
                 }
             }
 
-            throw new IOException("The settings file could not be read when PingTool started and no free name was found for a copy of it: it was not replaced.");
+            throw new IOException("The settings file could not be read and no free name was found for a copy of it: it was not replaced.");
         }
 
         private static string Short(string message) => message.Length <= 160 ? message : TextCut.Units(message, 160) + "...";
@@ -305,58 +302,84 @@ namespace PingTool
             string active = ActiveProfile;
             if (string.Equals(active, DiagnosticTargets.ProfileName, StringComparison.Ordinal)) ActiveProfile = "";
 
-            // Two PingTool windows share this file. Their saves take turns (a named mutex of the file), and a save that finds the file
-            // changed since this window read or wrote it does not simply replace it: what the other window added is taken in first.
+            // Two PingTool windows share this file, and a person edits it by hand while they run. The saves take turns (a named mutex of the
+            // file), and a save only puts into the file what THIS window changed (see PutInto): the rest stays as the file has it.
             using var turn = TakeTurn(Path.GetFullPath(path));
             try { SaveCore(path); }
             finally { ActiveProfile = active; }
         }
 
-        // (last write, length) of the file, or null when there is none or it cannot be asked.
-        private (long Ticks, long Length)? stamp;
+        // Every setting the file holds, but the webhooks: a window never changes those, so the ones of the file always stay.
+        private static readonly System.Reflection.PropertyInfo[] Stored = typeof(Settings)
+            .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+            .Where(p => p.Name != nameof(StoredWebhooks) && !p.IsDefined(typeof(JsonIgnoreAttribute), inherit: false)).ToArray();
 
-        private static (long Ticks, long Length)? Stamp(string path)
+        // The value of each setting (as JSON, to compare) when this window last read or saved it; null = neither yet: the defaults.
+        private Dictionary<string, string>? known;
+
+        private Dictionary<string, string> Snapshot() =>
+            Stored.ToDictionary(p => p.Name, p => JsonSerializer.Serialize(p.GetValue(this), p.PropertyType));
+
+        // What this window changed since `known` goes into `file`, the settings as they are on the disk now. Both changed the same setting:
+        // this window wins (it is the later one), except in a list, where each entry is looked at by itself. What the file has otherwise is
+        // NOT taken into this window: it shows what it showed, and the next start reads the file.
+        private void PutInto(Settings file)
         {
-            try
-            {
-                var info = new FileInfo(path);
-                return info.Exists ? (info.LastWriteTimeUtc.Ticks, info.Length) : null;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+            var before = known ?? new Settings().Snapshot();
+            var now = Snapshot();
+            T Before<T>(string name) => JsonSerializer.Deserialize<T>(before[name])!;
+            foreach (var p in Stored.Where(p => now[p.Name] != before[p.Name]))
+                p.SetValue(file, p.Name switch
+                {
+                    nameof(Hosts) => Merge(Hosts, file.Hosts, Before<List<string>>(p.Name), h => h, TargetKey.Comparer),
+                    nameof(Recent) => Merge(Recent, file.Recent, Before<List<string>>(p.Name), a => a, TargetKey.Comparer).Take(MaxRecent).ToList(),
+                    nameof(Profiles) => Merge(Profiles, file.Profiles, Before<List<Profile>>(p.Name), x => x.Name, StringComparer.OrdinalIgnoreCase).Take(ProfileBook.MaxProfiles).ToList(),
+                    nameof(TargetOptions) => new Dictionary<string, TargetOptions>(
+                        Merge(TargetOptions, file.TargetOptions, Before<Dictionary<string, TargetOptions>>(p.Name), x => x.Key, TargetKey.Comparer), TargetKey.Comparer),
+                    _ => p.GetValue(this),
+                });
         }
 
-        // The other window's profiles, target names and recent addresses that this one does not have are kept; what both have stays as this
-        // window has it (it is the later one). A profile or a name that the other window DELETED cannot be told from one this window
-        // never had, and comes back if this window still holds it: a deletion is not merged.
-        internal int MergeFrom(Settings other)
+        // Entry by entry: one that this window added or changed is as it has it; one it did not touch is as the file has it (gone, if it was
+        // taken out of the file); one added to the file is kept, unless this window knew it and took it out.
+        private static List<T> Merge<T>(IEnumerable<T> mine, IEnumerable<T> file, IEnumerable<T> before, Func<T, string> key, IEqualityComparer<string> comparer)
         {
-            int added = 0;
-            foreach (var profile in other.Profiles)
-                if (Profiles.Count < ProfileBook.MaxProfiles && ProfileBook.Find(Profiles, profile.Name) is null) { Profiles.Add(profile); added++; }
-            foreach (var (address, options) in other.TargetOptions)
-                if (TargetOptions.TryAdd(address, options)) added++;
-            foreach (string address in other.Recent)
-                if (Recent.Count < MaxRecent && !Recent.Any(a => TargetKey.Same(a, address))) { Recent.Add(address); added++; }
-            return added;
+            var inFile = file.ToDictionary(key, comparer);
+            var old = before.ToDictionary(key, comparer);
+            var merged = new List<T>();
+            foreach (var m in mine)
+            {
+                if (!old.TryGetValue(key(m), out var o) || JsonSerializer.Serialize(o) != JsonSerializer.Serialize(m)) merged.Add(m);
+                else if (inFile.TryGetValue(key(m), out var f)) merged.Add(f);
+            }
+
+            var here = mine.Select(key).ToHashSet(comparer);
+            merged.AddRange(file.Where(f => !here.Contains(key(f)) && !old.ContainsKey(key(f))));
+            return merged;
         }
 
-        private static Settings? ReadOther(string full)
+        // The settings on the disk; null when there is no file, or (unreadable) when what is there cannot be read as settings.
+        private static Settings? ReadFile(string full, out bool unreadable)
         {
+            unreadable = false;
             try
             {
-                var other = JsonSerializer.Deserialize<Settings>(File.ReadAllText(full), ReadOptions);
-                other?.Normalize();
-                return other;
+                var file = JsonSerializer.Deserialize<Settings>(File.ReadAllText(full), ReadOptions);
+                file?.Normalize();
+                unreadable = file is null;
+                return file;
             }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
             {
+                unreadable = true;
                 return null;
             }
         }
 
-        // How many things the last save took from the file because another window had put them there.
+        // The copy the last save made of a file that was changed meanwhile and can no longer be read, for the window to say; null when it made none.
         [JsonIgnore]
-        public int MergedFromOtherWindow { get; private set; }
+        public string? KeptCopy { get; private set; }
 
         private static Turn? TakeTurn(string full)
         {
@@ -387,53 +410,34 @@ namespace PingTool
         {
             // A bare name like "settings.json" has directory "" (not null), which
             // CreateDirectory refuses: resolve against the current folder first.
-            string full = Path.GetFullPath(path);
+            string full = AtomicFile.RealPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);   // null only for a root, which is no file path
 
             // The load failed on a file that is there: what we would write is the defaults. A copy first, and without it no save at all
             // (the user's hosts and profiles stay in the original, whatever happens to this run).
             // No File.Exists as the condition: it answers false when the permissions forbid even the check, for a file that is there.
             // The copy is tried, and only a "not found" says there is nothing to keep.
+            bool copied = mustKeepCopy;
             if (mustKeepCopy) CopyAside(full);
 
             mustKeepCopy = false;   // the original is safe now (or there was none): later saves are ordinary ones
 
-            // Written by another window since this one read or wrote it: take in what it added before replacing the file. A file that cannot
-            // be read as settings is not touched here (the load does the keeping aside of a damaged file, not a save).
-            MergedFromOtherWindow = 0;
-            var onDisk = Stamp(full);
-            if (onDisk is not null && onDisk != stamp && ReadOther(full) is { } other) MergedFromOtherWindow = MergeFrom(other);
+            // The file as it is now, with what this window changed put into it. One that cannot be read (a typing mistake made while PingTool
+            // runs) is replaced, but not before a copy of it is made; without that copy, no save.
+            KeptCopy = null;
+            var file = ReadFile(full, out bool unreadable);
+            if (unreadable && !copied) KeptCopy = CopyAside(full);
+            if (file is not null) PutInto(file);
 
-            // A name of its own for each save: two PingTool windows closing together, or two saves in a row, must not share the file
-            // they write (one would delete or move the other's, and its settings would be lost with an exception nobody reads).
-            // A crash leaves its temp file behind, and a unique name is never overwritten by the next save: old ones are swept here.
-            string temp = full + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            // A crash leaves its temp file behind (each save has a name of its own, see AtomicFile): old ones are swept here.
             foreach (string old in Directory.EnumerateFiles(Path.GetDirectoryName(full)!, Path.GetFileName(full) + ".*.tmp"))
             {
                 try { if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddHours(-1)) File.Delete(old); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
 
-            try
-            {
-                // Flush(true) asks the disk itself to commit the bytes: without it a power cut right after the move can leave
-                // the new name pointing at an empty file.
-                using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-                {
-                    var bytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(this, WriteOptions));
-                    stream.Write(bytes, 0, bytes.Length);
-                    stream.Flush(true);
-                }
-
-                File.Move(temp, full, overwrite: true);
-                stamp = Stamp(full);
-            }
-            catch
-            {
-                // A failed save must not leave its half-written temp file (settings.json.<guid>.tmp) beside the real file.
-                try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-                throw;
-            }
+            AtomicFile.WriteAllText(full, JsonSerializer.Serialize(file ?? this, WriteOptions));
+            known = Snapshot();
         }
 
         // Most recent first, no duplicates (case-insensitive), capped.

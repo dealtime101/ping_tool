@@ -22,6 +22,8 @@ namespace PingTool
             // A profile is read again from its text in the file, with its commas and comments: the same tolerance as for the document.
             AllowTrailingCommas = true,
             ReadCommentHandling = JsonCommentHandling.Skip,
+            // "hosts" twice in a profile (any case): the last list would replace the first without a word. That profile is left out, and said.
+            AllowDuplicateProperties = false,
             Converters = { new LenientInt() },
         };
 
@@ -53,7 +55,8 @@ namespace PingTool
         }
 
         // What was usable in a file, and what was left out (to say so rather than lose it silently).
-        internal sealed record Imported(List<Profile> Profiles, int ProfilesDropped, int TargetsDropped);
+        // Problem: why the first profile that could not be read was not, and where it is in the file.
+        internal sealed record Imported(List<Profile> Profiles, int ProfilesDropped, int TargetsDropped, string? Problem = null);
 
         public static string Export(IEnumerable<Profile> profiles) =>
             JsonSerializer.Serialize(new Document { Profiles = profiles.ToList() }, WriteOptions);
@@ -215,7 +218,7 @@ namespace PingTool
 
             // Names, numbers in range, duplicates and the 20-profile limit are ProfileBook's job.
             var clean = ProfileBook.Sanitize(usable);
-            imported = new Imported(clean, (raw?.Count ?? 0) - clean.Count, targetsDropped);
+            imported = new Imported(clean, (raw?.Count ?? 0) - clean.Count, targetsDropped, firstProblem);
             if (clean.Count == 0)
             {
                 error = firstProblem ?? Loc.T("px.none");

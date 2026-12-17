@@ -78,7 +78,7 @@ The thresholds are the boxes **Slow above (ms)**, **Loss at least (%)**, **Down 
 
 ## Webhooks
 
-Besides the sound and the balloon, each alert (down, degraded, recovered, back up) can be posted to up to 5 webhooks, so that you hear about an outage on your phone or in your team's channel when nobody is at the PC. Put the addresses in `settings.json` (close PingTool first):
+Besides the sound and the balloon, each alert (down, degraded, recovered, back up) can be posted to up to 5 webhooks, so that you hear about an outage on your phone or in your team's channel when nobody is at the PC. Put the addresses in `settings.json` (PingTool reads them when it starts):
 
 ```json
 "Webhooks": [ "https://hooks.slack.com/services/…", "https://ntfy.sh/my-private-topic" ]
@@ -107,6 +107,8 @@ The format follows the address: **Slack** (`{"text": …}`), **Discord** (`{"con
 | Down after | 1 – 20 failed pings in a row | 3 |
 
 They are saved in `%APPDATA%\PingTool\settings.json`. A hand-edited file is checked on load: out-of-range numbers are pulled to the nearest limit, and blank or duplicate entries in the lists are dropped. Trailing commas, `//` and `/* */` comments and property names in any case (`intervalMs`) are accepted; comments are not kept when PingTool saves the file again. A damaged file does not stop the program: it is kept aside (`settings.json.bad-<date-time>`, never overwritten), PingTool starts with defaults and says so, so the file can be fixed instead of lost. A file that cannot be opened at all (locked, no permission) is left alone and reported.
+
+The file can be edited while PingTool runs: when it saves, a window only writes the settings that were changed in that window, and leaves the others as the file has them (your edit, or another PingTool window). The edit is used from the next start. If the file can no longer be read by then (a typing mistake), PingTool keeps a copy of it (`settings.json.unread-<date-time>`) before it writes its own settings, and says so.
 
 Up to 20 profiles and the 10 most recent addresses are kept.
 

@@ -16,11 +16,16 @@ namespace PingTool
         // Writes the report where the person chose. `zip` = the archive; the extension follows the choice (a name typed as .html with the
         // archive filter picked would otherwise hold a zip under an .html name). Only an extension of a report is replaced: the end of
         // "report 192.168.1.10" or "report v1.2" is part of the name. Returns the path written.
+        // A name changed here is not the one the person agreed to overwrite in the dialog: a file that has it stays, and "name (2)" is written.
         public static string Save(string path, bool zip, ReportData masked, IEnumerable<LogEntry> entries, long dropped = 0)
         {
             string wanted = zip ? ".zip" : ".html";
             if (!string.Equals(Path.GetExtension(path), wanted, StringComparison.OrdinalIgnoreCase))
-                path = Path.GetExtension(path).ToLowerInvariant() is ".html" or ".htm" or ".zip" ? Path.ChangeExtension(path, wanted) : path + wanted;
+            {
+                string name = Path.GetExtension(path).ToLowerInvariant() is ".html" or ".htm" or ".zip" ? Path.ChangeExtension(path, null) : path;
+                path = name + wanted;
+                for (int n = 2; File.Exists(path); n++) path = name + " (" + n.ToString(CultureInfo.InvariantCulture) + ")" + wanted;
+            }
 
             // Whole or not at all: an earlier report under that name is not emptied before the new one is complete.
             if (zip) AtomicFile.Write(path, file => Write(file, masked, entries, dropped));

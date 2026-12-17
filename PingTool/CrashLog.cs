@@ -30,10 +30,11 @@ namespace PingTool
         }
 
         // The addresses of the webhooks (a secret: whoever has one can post to the channel), told by Settings when it reads them: wherever one
-        // shows in the text of an exception it is replaced.
+        // shows in the text of an exception it is replaced. One that was told stays known: a save reads the file again, and an address taken
+        // out of it meanwhile is still the one this window posts to.
         private static string[] knownSecrets = Array.Empty<string>();
 
-        internal static void KnowSecrets(IEnumerable<string> secrets) => knownSecrets = secrets.Where(s => s.Length >= 8).Distinct(StringComparer.Ordinal).ToArray();
+        internal static void KnowSecrets(IEnumerable<string> secrets) => knownSecrets = knownSecrets.Concat(secrets).Where(s => s.Length >= 8).Distinct(StringComparer.Ordinal).ToArray();
 
         private static readonly System.Text.RegularExpressions.Regex UserInfo = new(@"(?<=://)[^/\s:@]+:[^/\s@]+@", System.Text.RegularExpressions.RegexOptions.Compiled);
         private static readonly System.Text.RegularExpressions.Regex Query = new(@"(?<url>[a-z][a-z0-9+.-]*://[^\s?#""'<>]+)\?[^\s""'<>]*", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
