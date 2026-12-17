@@ -160,7 +160,8 @@ namespace PingTool
                 h.AppendLine(c, $"<p class=\"box{(d.Hosts.All(x => x.State == HostState.Up) ? " ok" : "")}\">{E(d.Diagnosis).Replace("\n", "<br />", StringComparison.Ordinal)}</p>");
 
             // A name probed on both IP families (#family=4 and #family=6): when only one of them answered, and for how long.
-            var familyGaps = FamilyGaps.For(d.Hosts.Select(x => x.Address), d.Incidents, end);
+            var familyGaps = FamilyGaps.For(d.Hosts.Select(x => x.Address), d.Incidents, end,
+                d.FromLogFile ? FamilyGaps.ShortestFor(1000, 1000) : FamilyGaps.ShortestFor(d.IntervalMs, d.TimeoutMs));   // a log does not record them: the defaults
             if (familyGaps.Count > 0)
                 h.AppendLine(c, $"<p class=\"box\">{string.Join("<br />", familyGaps.Select(E))}</p>");
 
