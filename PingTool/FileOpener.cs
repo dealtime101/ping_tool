@@ -14,7 +14,9 @@ namespace PingTool
         // Writing succeeded: say where, offer to open with the program Windows associates with the file.
         public static void OfferToOpen(IWin32Window owner, string savedKey, string path)
         {
-            if (MessageBox.Show(owner, SavedMessage(savedKey, path), "PingTool", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+            // Not Yes/No: Windows gives that box neither Escape nor a cross, for someone who only wants to take note. Not a TaskDialog with
+            // buttons of its own: it cuts a long path with "...", and the path is what the box is for.
+            if (MessageBox.Show(owner, SavedMessage(savedKey, path), "PingTool", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
 
             try
             {
