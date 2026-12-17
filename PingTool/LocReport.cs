@@ -96,7 +96,9 @@ namespace PingTool
                 "{0} : le port s'ouvre mais la requête web échoue : probablement l'application web (ou son certificat, ou une redirection), pas le réseau."),
             ["sv.web.ping"] = ("{0}: the host answers ping but the web request fails: likely the web application or its port, not the network.",
                 "{0} : l'hôte répond au ping mais la requête web échoue : probablement l'application web ou son port, pas le réseau."),
-            ["sv.web.slow"] = ("{0}: the network answers normally but the web response is slow or failing at times: likely the web application or the load of its server.",
+            ["sv.web.host"] = ("{0}: the machine answers on another port but the web request fails: likely the web application or its port, not the network.",
+                "{0} : la machine répond sur un autre port mais la requête web échoue : probablement l'application web ou son port, pas le réseau."),
+            ["sv.web.slow"] =("{0}: the network answers normally but the web response is slow or failing at times: likely the web application or the load of its server.",
                 "{0} : le réseau répond normalement mais la réponse web est lente ou échoue par moments : probablement l'application web ou la charge de son serveur."),
 
             // ---- only one IP family answered
@@ -319,7 +321,8 @@ namespace PingTool
             ["pc.paired"] = (" (before: {0}, after: {1}; paired by hand)", " (avant : {0}, après : {1} ; associées à la main)"),
             ["pc.figure"] = ("Figure", "Chiffre"),
             ["pc.change"] = ("Change", "Écart"),
-            ["pc.better"] = ("better", "mieux"),
+            ["pc.perday"] = ("per day: {0}, then {1}", "par jour : {0}, puis {1}"),
+            ["pc.better"] =("better", "mieux"),
             ["pc.worse"] = ("worse", "pire"),
             ["pc.same"] = ("about the same", "à peu près pareil"),
             ["pc.pings"] = ("Pings", "Pings"),
