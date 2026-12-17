@@ -99,7 +99,7 @@ namespace PingTool
         private static string Stamp(DateTimeOffset t) => t.ToLocalTime().ToString(Format, System.Globalization.CultureInfo.CurrentCulture);
 
         // A date and time inside the span of the log (a picker refuses a value outside its own limits, and has limits of its own).
-        private DateTimePicker Picker(DateTimeOffset start, DateTimeOffset end, DateTimeOffset value, int x, int y, string accessibleName)
+        private static DateTimePicker Picker(DateTimeOffset start, DateTimeOffset end, DateTimeOffset value, int x, int y, string accessibleName)
         {
             DateTime Clamp(DateTimeOffset t) => t.ToLocalTime().DateTime is var d && d < DateTimePicker.MinimumDateTime ? DateTimePicker.MinimumDateTime
                 : d > DateTimePicker.MaximumDateTime ? DateTimePicker.MaximumDateTime : d;
