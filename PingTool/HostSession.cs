@@ -150,7 +150,7 @@ namespace PingTool
         // What the comparison reads: only a host that has been pinged this run has data.
         public Target ToTarget()
         {
-            ProbeTarget.TryParse(Address, out var probe, out _);
+            _ = ProbeTarget.TryParse(Address, out var probe, out _);   // null when it is not a target: the defaults below
             return new(Address, Ip, Monitor.State, Last is not null, Ip is not null && LocalNetworks.IsOnLink(Ip),
                 probe?.Kind ?? ProbeKind.Icmp, probe?.Host ?? "", probe?.Port ?? 0, Options?.Service,
                 probe?.Family ?? 0, LastFailure?.Short == ProbeRunner.NoRecordShort, NetworksKnown: LocalNetworks.IsKnown(), IsOwn: Ip is not null && LocalNetworks.IsOwn(Ip));
