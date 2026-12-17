@@ -99,7 +99,9 @@ namespace PingTool
             {
                 // A ping takes a host name or an IP address, nothing else. "example.com:443" or "www.example.com/page" would only
                 // come back as an unresolved name, which does not tell the user that a prefix was missing. A colon is fine in an IPv6 address.
+                // "[2001:db8::1]:443" has a port, which IPAddress.TryParse takes and forgets.
                 if (text.Any(char.IsWhiteSpace) || text.Contains('/', StringComparison.Ordinal)
+                    || (text.StartsWith('[') && text.Contains("]:", StringComparison.Ordinal))
                     || (text.Contains(':', StringComparison.Ordinal) && !IPAddress.TryParse(text, out _)))
                 {
                     error = Loc.T("pt.noprefix");
