@@ -91,6 +91,10 @@ namespace PingTool
             int top = output.GetLineFromCharIndex(output.GetCharIndexFromPosition(new Point(2, 2)));
             int selStart = output.SelectionStart, selLength = output.SelectionLength;
             bool follow = LiveTextRule.Follows(selLength, bottom, lastLine);
+            // The header changes length (9 hops, 10 hops): the selection is found again by its line, from the start of it to the end of what is selected.
+            string old = output.Text;
+            int lineStart = selStart == 0 ? 0 : old.LastIndexOf('\n', selStart - 1) + 1;
+            int found = ("\n" + text).IndexOf("\n" + old[lineStart..(selStart + selLength)], StringComparison.Ordinal);
 
             output.Text = text;
             if (follow)
@@ -100,7 +104,8 @@ namespace PingTool
             }
             else
             {
-                output.Select(Math.Min(selStart, output.TextLength), selLength);
+                if (found >= 0) output.Select(found + selStart - lineStart, selLength);
+                else output.Select(Math.Min(selStart, output.TextLength), 0);   // no longer in the text: nothing selected rather than something else
                 if (output.IsHandleCreated) SendMessage(output.Handle, EM_LINESCROLL, IntPtr.Zero, (IntPtr)top);   // Win32, not Unity. nosemgrep: unity-sendmessage
             }
         }
