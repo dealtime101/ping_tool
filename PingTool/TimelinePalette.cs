@@ -57,5 +57,7 @@ namespace PingTool
         // the colour.
         public bool SlowdownIsHatched => highContrast;
         public Color SlowdownColor => highContrast ? Fit(SystemColors.Highlight) : Color.FromArgb(60, 255, 165, 0);
+        // The tint is only 1.6:1 against the dark plot, and a stronger one would drown the bars drawn over it: an outline carries the 3:1.
+        public Color SlowdownEdge => highContrast ? SlowdownColor : Color.FromArgb(200, 255, 165, 0);
     }
 }

@@ -131,7 +131,7 @@ namespace PingTool
 
             foreach (var (x0, x1, kind) in shapes.Bands)
             {
-                // Two codings, not one: an outage is HATCHED red, a slowdown is a plain orange tint. Red against orange at this opacity
+                // Two codings, not one: an outage is HATCHED red, a slowdown is a plain orange tint with an outline. Red against orange at this opacity
                 // is almost the same for a red-green colour-blind eye; a stripe pattern is not.
                 var (hatchFore, hatchBack) = palette.OutageHatch;
                 using Brush band = kind == IncidentKind.Outage
@@ -140,6 +140,11 @@ namespace PingTool
                         ? new System.Drawing.Drawing2D.HatchBrush(System.Drawing.Drawing2D.HatchStyle.LargeCheckerBoard, palette.SlowdownColor, palette.Back)   // large squares: not the stripes of an outage, not the dotted line of a network change
                         : new SolidBrush(palette.SlowdownColor);
                 g.FillRectangle(band, x0, 0, x1 - x0, plotH);
+                if (kind == IncidentKind.Outage) continue;
+                // On whole pixels: a line between two of them is smoothed over both and loses half of its contrast.
+                using var edge = new Pen(palette.SlowdownEdge, Px(1));
+                float left = MathF.Round(x0), right = MathF.Round(x1);
+                g.DrawRectangle(edge, left, 0, Math.Max(1, right - left), plotH);
             }
 
             // A change of this PC's own network (Wi-Fi, VPN, cable, wake from sleep): a cyan dotted line, to be read against the outages.
