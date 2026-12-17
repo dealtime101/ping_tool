@@ -13,11 +13,6 @@ namespace PingTool
         {
             this.replay = replay;
 
-            // Positions and sizes below are written for 96 DPI: the form scales them to the screen (like the main window and the timeline
-            // do), so that the text, which does grow with the scaling, keeps its room at 125 %, 150 % or 200 %.
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-
             Text = Loc.T("ui.lv.title");
             ClientSize = new Size(560, 250);
             StartPosition = FormStartPosition.CenterParent;
@@ -83,7 +78,8 @@ namespace PingTool
             report.Click += (_, _) => SaveReport(entries);
 
             Controls.AddRange(new Control[] { info, timeline, incidents, report, compare, close });
-            ActiveControl = timeline;   // a text box that gets the focus first opens with its whole text selected
+            DpiScale.ScaleWindow(this);
+            ActiveControl = timeline;  // a text box that gets the focus first opens with its whole text selected
         }
 
         // Two periods side by side: this log and another one the person picks (a night before and a night after a new router, a cable, a

@@ -20,9 +20,6 @@ namespace PingTool
         public AnnotationForm(string? target, string? address = null)
         {
             targetAddress = address;
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-
             targetName = target;
             Text = Loc.T("ui.mk.title");
             ClientSize = new Size(380, 248);
@@ -64,6 +61,7 @@ namespace PingTool
             CancelButton = cancel;
             Controls.Add(ok);
             Controls.Add(cancel);
+            DpiScale.ScaleWindow(this);
             ok.Click += (_, _) =>
             {
                 Result = NetworkEvent.FromNote(text.Text, new DateTimeOffset(when.Value), scope.SelectedIndex == 1 ? targetName : null, scope.SelectedIndex == 1 ? targetAddress : null);

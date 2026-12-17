@@ -19,11 +19,6 @@ namespace PingTool
 
         public IncidentsForm(IReadOnlyList<Incident> incidents, string summary, DateTimeOffset now)
         {
-            // Positions and sizes are written for 96 DPI: the form scales them to the screen, so that the text, which does grow
-            // with the scaling, keeps its room at 125 %, 150 % or 200 % (as TimelineForm and MainForm do).
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-
             Text = Loc.T("ui.in.title");
             ClientSize = new Size(900, 480);
             MinimumSize = SizeFromClientSize(new Size(640, 360));
@@ -212,6 +207,7 @@ namespace PingTool
             Controls.Add(split);
             Controls.Add(lblNote);
             Controls.Add(close);
+            DpiScale.ScaleWindow(this);
 
             applyColors = () =>
             {

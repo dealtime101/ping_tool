@@ -11,13 +11,8 @@ namespace PingTool
 
         public TraceForm(HostSession session, IPAddress ip)
         {
-            // Positions and sizes below are written for 96 DPI: the form scales them to the screen (like TimelineForm and
-            // IncidentsForm), and the trace box grows with the window since a long route does not fit in a fixed one.
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-
             Text = Loc.T("ui.tr.title", session.Address);
-            ClientSize = new Size(560, 330);
+            ClientSize = new Size(560, 330);   // the trace box grows with the window: a long route does not fit in a fixed one
             MinimumSize = SizeFromClientSize(new Size(400, 200));
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.Sizable;
@@ -51,6 +46,7 @@ namespace PingTool
             CancelButton = close;
             Controls.Add(output);
             Controls.Add(close);
+            DpiScale.ScaleWindow(this);
 
             // Closing the window abandons the trace: nobody is waiting for its answer any more.
             FormClosing += (_, _) => cts.Cancel();

@@ -251,8 +251,6 @@ namespace PingTool
             using var waiting = new Form
             {
                 Text = "PingTool",
-                AutoScaleDimensions = new SizeF(96F, 96F),
-                AutoScaleMode = AutoScaleMode.Dpi,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 ControlBox = false,
                 MinimizeBox = false,
@@ -269,6 +267,7 @@ namespace PingTool
                 Size = new Size(356, 44),
             });
             waiting.Controls.Add(new ProgressBar { Style = ProgressBarStyle.Marquee, Location = new Point(12, 62), Size = new Size(356, 18) });
+            DpiScale.ScaleWindow(waiting);
             waiting.Shown += (_, _) =>
             {
                 if (work.IsCompleted) { waiting.Close(); return; }

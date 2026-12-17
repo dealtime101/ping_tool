@@ -15,10 +15,6 @@ namespace PingTool
         public ComparePeriodsForm(string openedName, DateTimeOffset openedStart, DateTimeOffset openedEnd, IReadOnlyList<string> openedHosts,
             string otherName, DateTimeOffset otherStart, DateTimeOffset otherEnd, IReadOnlyList<string> otherHosts)
         {
-            // Positions and sizes are written for 96 DPI: the form scales them to the screen (as the other windows do).
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-
             Text = Loc.T("ui.lv.comparetitle");
             ClientSize = new Size(560, 300);
             StartPosition = FormStartPosition.CenterParent;
@@ -96,6 +92,7 @@ namespace PingTool
             Controls.Add(ok);
             Controls.Add(cancel);
             ClientSize = new Size(560, y + 40);
+            DpiScale.ScaleWindow(this);
             ok.Click += (_, _) => Accept();
         }
 

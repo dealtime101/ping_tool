@@ -228,11 +228,6 @@ namespace PingTool
             this.entries = entries.ToArray();
             this.incidents = incidents.ToArray();
 
-            // Positions and sizes below are written for 96 DPI: the form scales them to the screen (like MainForm does), so
-            // that the text, which does grow with the scaling, still has its room at 125 %, 150 % or 200 %.
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-
             Text = Loc.T("timeline.title");
             ClientSize = new Size(760, 440);
             MinimumSize = SizeFromClientSize(new Size(560, 400));
@@ -257,6 +252,7 @@ namespace PingTool
             hostBox.SelectedIndexChanged += (_, _) => Redraw();
             chart.SizeChanged += (_, _) => Redraw();   // a wider chart gets more columns
             Controls.AddRange(new Control[] { hostBox, chart, summary, note, close });
+            DpiScale.ScaleWindow(this);   // before LayoutBottom, which works in the pixels of the screen
             legendLabel = note;
             ApplyColors();
 

@@ -12,10 +12,6 @@ namespace PingTool
         public ReportMaskingForm(ReportData data)
         {
             this.data = data;
-            // Positions and sizes are written for 96 DPI: the form scales them to the screen (as TargetOptionsForm does).
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-
             Text = Loc.T("ui.mask.title");
             ClientSize = new Size(420, 304);
             StartPosition = FormStartPosition.CenterParent;
@@ -28,7 +24,7 @@ namespace PingTool
             Controls.Add(new Label
             {
                 Text = Loc.T("ui.mask.intro"),
-                ForeColor = Color.White, AutoSize = false, Location = new Point(12, 10), Size = new Size(396, 62),
+                ForeColor = Color.White, AutoSize = false, Location = new Point(12, 10), Size = new Size(396, 72),   // four lines in French, at 150 % too
             });
 
             targets = Box(Loc.T("ui.mask.targets"), 82);
@@ -55,6 +51,7 @@ namespace PingTool
             var preview = new Button { Text = Loc.T("ui.mask.preview"), Location = new Point(12, 266), Size = new Size(110, 28), AccessibleName = Loc.T("ui.mask.preview.an"), UseVisualStyleBackColor = true };
             preview.Click += (_, _) => ShowPreview();
             Controls.Add(preview);
+            DpiScale.ScaleWindow(this);
 
             // The previews are temporary files: they go when the box closes (the browser has the page by then).
             FormClosed += (_, _) =>
@@ -114,8 +111,6 @@ namespace PingTool
         {
             var dialog = new Form
             {
-                AutoScaleDimensions = new SizeF(96F, 96F),
-                AutoScaleMode = AutoScaleMode.Dpi,
                 Text = "PingTool",
                 ClientSize = new Size(520, 360),
                 StartPosition = FormStartPosition.CenterParent,
@@ -139,6 +134,7 @@ namespace PingTool
                 catch (System.Runtime.InteropServices.ExternalException ex) { MessageBox.Show(dialog, ex.Message, "PingTool", MessageBoxButtons.OK, MessageBoxIcon.Warning); }   // another program holds the clipboard
             };
             dialog.Controls.AddRange(new Control[] { intro, list, copy, close });
+            DpiScale.ScaleWindow(dialog);
             dialog.AcceptButton = close;
             dialog.CancelButton = close;
             dialog.ActiveControl = close;   // a text box that gets the focus first opens with its whole text selected

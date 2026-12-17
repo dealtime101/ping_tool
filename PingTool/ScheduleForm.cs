@@ -15,9 +15,6 @@ namespace PingTool
 
         public ScheduleForm(IReadOnlyList<string> profileNames, string defaultFolder, bool hasWebhooks)
         {
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-
             Text = Loc.T("ui.sc.title");
             ClientSize = new Size(420, 448);
             StartPosition = FormStartPosition.CenterParent;
@@ -81,6 +78,7 @@ namespace PingTool
             CancelButton = cancel;
             Controls.Add(create);
             Controls.Add(cancel);
+            DpiScale.ScaleWindow(this);
             create.Click += async (_, _) => await Create(create);
         }
 
