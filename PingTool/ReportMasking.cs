@@ -74,7 +74,7 @@ namespace PingTool
             {
                 Address = s.HostName(x.Address),
                 Label = masking.Targets || x.Label is null ? null : s.Text(x.Label),
-                IpText = masking.Targets ? s.NoIp(x.IpText) : s.Text(x.IpText),
+                IpText = masking.Targets ? Scrubber.NoIp(x.IpText) : s.Text(x.IpText),
                 Notice = x.Notice is null ? null : s.Text(x.Notice),
                 Service = x.Service is null ? null : s.Text(x.Service),
             }).ToList();
@@ -195,7 +195,7 @@ namespace PingTool
             }
 
             // The address of a resolved target, when the targets are hidden: not even a pseudonym, it would tell nothing.
-            public string NoIp(string text)
+            public static string NoIp(string text)
             {
                 string hidden = "(" + Loc.T("mk.hidden") + ")";
                 return Ipv6.Replace(Ipv4.Replace(text, hidden), hidden);
