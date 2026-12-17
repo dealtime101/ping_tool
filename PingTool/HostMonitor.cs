@@ -11,8 +11,8 @@ namespace PingTool
     //   Down      : downAfter consecutive failures, 3 by default (one lost packet is noise).
     //   Up        : first success after Down.
     //   Degraded  : the last WindowSize pings, window FULL, show loss >= lossPercent
-    //               or an average latency >= latencyMs. A single spike cannot do it:
-    //               one 500 ms ping among nine 20 ms ones averages 68 ms.
+    //               or an average latency >= latencyMs with at least two pings at that limit or above:
+    //               a single spike cannot do it, however high (one 1400 ms ping among nine 20 ms ones averages 158 ms).
     //   Degraded  : ... or, when a "MOS below" limit is set, the voice quality (MOS) of that window is under it.
     //   Recovered : the window is back to at most 10 % loss (one lost ping in ten still counts; and STRICTLY under the loss limit, when
     //               that is lower than 10 %) and an average latency of at most 80 % of the latency limit (the margin keeps a host
@@ -155,7 +155,8 @@ namespace PingTool
             double loss = WindowLossPercent;
             double? avg = WindowAvgMs;
 
-            if (state == HostState.Up && (loss >= lossPercent || avg >= latencyMs || MosAlarm))
+            bool slow = avg >= latencyMs && window.Count(p => p >= latencyMs) >= 2;
+            if (state == HostState.Up && (loss >= lossPercent || slow || MosAlarm))
             {
                 state = HostState.Degraded;
                 return HostChange.Degraded;
