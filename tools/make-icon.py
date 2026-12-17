@@ -4,7 +4,7 @@ The .ico is committed; this script is how it was made."""
 from pathlib import Path
 
 import PIL
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageDraw
 
 SIZES = [16, 24, 32, 48, 64, 128, 256]
 BACK, EDGE, GREEN = (48, 52, 58, 255), (88, 96, 108, 255), (80, 220, 100, 255)
@@ -62,7 +62,8 @@ def main() -> None:
     written = Image.open(out)
     for n, frame in zip(SIZES, frames):
         stored = written.ico.getimage((n, n)).convert("RGBA")
-        if ImageChops.difference(stored, frame.convert("RGBA")).getbbox() is not None:
+        # The bytes, so that the colours count: getbbox() on an RGBA difference looks at the transparency alone, and a thin line is as opaque.
+        if stored.tobytes() != frame.convert("RGBA").tobytes():
             raise SystemExit(f"The {n}px icon in {out} is not the one drawn for that size: this Pillow ({PIL.__version__}) does not keep "
                              "append_images for ICO and reduced the big image instead. Update Pillow and run again.")
     print("wrote", out, SIZES, "- each size checked against the picture drawn for it")
