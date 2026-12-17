@@ -1965,7 +1965,7 @@ namespace PingTool
             using var pen = new Pen(palette.Text) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dot };
             g.DrawLine(pen, 0, y, Width, y);
 
-            string label = Loc.T("graph.p95", p95.ToString("0", CultureInfo.CurrentCulture));
+            string label = Loc.T("graph.p95.label", p95.ToString("0", CultureInfo.CurrentCulture));
             using var brush = new SolidBrush(palette.Text);
             g.DrawString(label, Font, brush, Width - g.MeasureString(label, Font).Width - 2, Math.Max(0, y - Font.Height));
         }
