@@ -88,12 +88,13 @@ namespace PingTool
             n.DnsServers.Where(IsUsableIPv4).Concat(n.DnsServers.Where(IsUsableIPv6)).Distinct();
 
         // The real card with an IPv6 gateway: the one that holds the address the system sends the Internet traffic from (routedFrom6) when
-        // there are several, else the first, as it was.
+        // there are several, else the first, as it was. With no real card, the card that holds that address, as for IPv4 (see above).
         private static NicSnapshot? V6Card(IEnumerable<NicSnapshot> nics, IPAddress? routedFrom6)
         {
             var candidates = nics.Where(n => n.IsUp && !n.IsVirtualOrLoopback && n.Gateways.Any(IsUsableIPv6)).ToList();
             return (routedFrom6 is null ? null : candidates.FirstOrDefault(n => n.Addresses is not null && n.Addresses.Any(a => a.Equals(routedFrom6))))
-                ?? candidates.FirstOrDefault();
+                ?? candidates.FirstOrDefault()
+                ?? (routedFrom6 is null ? null : nics.FirstOrDefault(n => n.IsUp && n.Gateways.Any(IsUsableIPv6) && n.Addresses is not null && n.Addresses.Any(a => a.Equals(routedFrom6))));
         }
 
         // Said wherever the diagnosis targets are built (the profile, --diagnose, --headless --diagnose): one wording. It says what is missing
