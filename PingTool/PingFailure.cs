@@ -120,7 +120,9 @@ namespace PingTool
                 // the name): calling every one of them an address sent the user to correct an address that was right.
                 _ when ex is ArgumentException { ParamName: "buffer" } => new("Bad size", "Invalid packet size: " + ex.Message),
                 _ when ex is ArgumentException { ParamName: "timeout" } => new("Bad time", "Invalid timeout: " + ex.Message),
-                _ when ex is ArgumentException => new("Bad addr", "Invalid address: " + ex.Message),
+                _ when ex is ArgumentException { ParamName: "hostNameOrAddress" or "hostName" or "hostname" or "host" or "address" or "addresses" or "ipString" or "unicode" or "requestUri" }
+                    => new("Bad addr", "Invalid address: " + ex.Message),   // "unicode": a name that IdnMapping refuses
+                _ when ex is ArgumentException => new("Bad arg", "Invalid setting: " + ex.Message),
                 // Raised by SslStream itself, or wrapped by the HTTP layer: both levels, as for the socket error above.
                 _ when Find<System.Security.Authentication.AuthenticationException>(ex) is { } tls
                     => new("TLS", "The secure connection could not be set up: " + tls.Message),
