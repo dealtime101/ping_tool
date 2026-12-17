@@ -97,6 +97,9 @@ namespace PingTool
                 // made the whole declaration invalid, and the worst hours came out with no red and no mesh at all).
                 + ".h3{background-color:#d9534f;background-image:repeating-linear-gradient(45deg,transparent 0 3px,rgba(0,0,0,.45) 3px 4px),repeating-linear-gradient(-45deg,transparent 0 3px,rgba(0,0,0,.45) 3px 4px)}"
                 + ".gl{display:inline-block;width:12px;height:12px;border:1px solid #bbb;vertical-align:middle}"
+                // A browser leaves the backgrounds out of a print or a PDF unless told otherwise: the grid and its legend, which are nothing
+                // but backgrounds, came out as empty boxes.
+                + "table.grid td,.gl{-webkit-print-color-adjust:exact;print-color-adjust:exact}"
                 + "pre{background:#f6f6f6;border:1px solid #ccc;padding:8px;font-size:12px;overflow-x:auto}</style></head><body>");
 
             h.AppendLine(c, $"<h1>{L("rp.title")}</h1>");
