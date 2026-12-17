@@ -46,7 +46,12 @@ namespace PingTool
             }
 
             foreach (var (name, named, byAddress) in services.Values)
-                if (named.Count + byAddress.Count > 1 && Read(name, named, byAddress) is { } sentence) said.Add(sentence);
+            {
+                // A declared service typed with addresses only has no name to compare them with: they are its targets like any other.
+                var sentence = named.Count + byAddress.Count < 2 ? null
+                    : named.Count == 0 ? Read(name, byAddress, new List<Target>()) : Read(name, named, byAddress);
+                if (sentence is not null) said.Add(sentence);
+            }
 
             return said;
         }
@@ -70,10 +75,12 @@ namespace PingTool
         internal static string? Read(string name, List<Target> named, List<Target> byAddress)
         {
             // A dual-stack service probed on each family (#family=4 and #family=6 entries): one family weaker than the other is told first.
-            var v4 = Worst(named.Where(t => t.Family == 4).ToList());
-            var v6 = Worst(named.Where(t => t.Family == 6).ToList());
-            if (v4 is not null && v6 is not null && v4 != v6 && (v4 == HostState.Up || v6 == HostState.Up))
+            // Like with like: a port that is closed over IPv4 says nothing about IPv6 when it is a page that answers there.
+            foreach (var same in named.Where(t => t.Family != 0).GroupBy(t => (t.Kind, t.Port)))
             {
+                var v4 = Worst(same.Where(t => t.Family == 4).ToList());
+                var v6 = Worst(same.Where(t => t.Family == 6).ToList());
+                if (v4 is null || v6 is null || v4 == v6 || (v4 != HostState.Up && v6 != HostState.Up)) continue;
                 string weak = v6 == HostState.Up ? "IPv4" : "IPv6", strong = weak == "IPv4" ? "IPv6" : "IPv4";
                 string how = Loc.T((weak == "IPv4" ? v4 : v6) == HostState.Down ? "sv.family.fails" : "sv.family.slow");
                 return Loc.T("sv.family", name, weak, how, strong);
@@ -103,11 +110,17 @@ namespace PingTool
             if (ping is not null and not HostState.Down && tcp == HostState.Down)
                 return Loc.T("sv.port", name, named.First(t => t.Kind == ProbeKind.Tcp && t.State == HostState.Down).Port);
 
-            if (web == HostState.Down && tcp is not null and not HostState.Down)
-                return Loc.T("sv.web.port", name);
-
-            if (web == HostState.Down && tcp is null && ping is not null and not HostState.Down)
-                return Loc.T("sv.web.ping", name);
+            if (web == HostState.Down)
+            {
+                // "The port opens" is about the port of the page: an SSH port that opens on that machine only says the machine is there.
+                var pages = named.Where(t => t.Kind == ProbeKind.Http).ToList();
+                var sameHost = named.Where(t => t.Kind == ProbeKind.Tcp && pages.Any(p => p.Host.Equals(t.Host, StringComparison.OrdinalIgnoreCase))).ToList();
+                var ports = sameHost.Where(t => pages.Any(p => p.Port == t.Port && p.Host.Equals(t.Host, StringComparison.OrdinalIgnoreCase))).ToList();
+                var port = Worst(ports);
+                if (port is not null and not HostState.Down) return Loc.T("sv.web.port", name);
+                if (ping is not null and not HostState.Down) return port is null ? Loc.T("sv.web.ping", name) : Loc.T("sv.port", name, ports[0].Port);
+                if (Worst(sameHost) is not null and not HostState.Down) return Loc.T("sv.web.host", name);
+            }
 
             if (web == HostState.Degraded && (tcp == HostState.Up || ping == HostState.Up))
                 return Loc.T("sv.web.slow", name);
