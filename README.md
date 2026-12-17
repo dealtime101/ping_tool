@@ -111,7 +111,7 @@ Up to 20 profiles and the 10 most recent addresses are kept.
 
 ## Command line
 
-```
+```powershell
 PingTool.exe --start --minimized 8.8.8.8 router.lan tcp://example.com:443
 ```
 
@@ -134,7 +134,7 @@ Targets are written as in the address box and replace the saved list **for that 
 
 ### Without a window (Task Scheduler, scripts)
 
-```
+```powershell
 PingTool.exe --headless --duration 8h --report C:\reports\night.html 8.8.8.8 router.lan tcp://example.com:443
 ```
 
@@ -155,7 +155,7 @@ The summary goes to the standard output and any problem to the error output (red
 
 ## Build
 
-```
+```sh
 dotnet build -c Release
 dotnet publish PingTool/PingTool.csproj -c Release -r win-x64 --self-contained false
 ```
