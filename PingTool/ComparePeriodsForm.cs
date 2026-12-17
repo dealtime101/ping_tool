@@ -42,8 +42,8 @@ namespace PingTool
             (CheckBox, DateTimePicker, DateTimePicker) Part(string key, DateTimeOffset start, DateTimeOffset end, string anKey)
             {
                 var box = new CheckBox { Text = Loc.T(key, Stamp(start), Stamp(end)), ForeColor = Color.White, AutoSize = false, AutoEllipsis = true, Location = new Point(12, y), Size = new Size(536, 22), AccessibleName = Loc.T(anKey) };
-                var from = Picker(start, end, start, 90, y + 26, Loc.T("ui.cmp.from.an"));
-                var to = Picker(start, end, end, 330, y + 26, Loc.T("ui.cmp.to.an"));
+                var from = Picker(start, end, start, 90, y + 26, Loc.T(key + ".from.an"));
+                var to = Picker(start, end, end, 330, y + 26, Loc.T(key + ".to.an"));
                 Controls.Add(box);
                 Controls.Add(Caption(Loc.T("ui.cmp.from"), 24, y + 29, 60));
                 Controls.Add(from);
