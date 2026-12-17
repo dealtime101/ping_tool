@@ -25,6 +25,7 @@ namespace PingTool
                 if (headlessAsked) (help ? Console.Out : Console.Error).WriteLine(message);
                 else
                 {
+                    ApplicationConfiguration.Initialize();   // before the first window, this box included: sharp on a scaled screen, with today's buttons
                     MessageBox.Show(message, help ? "PingTool - help" : "PingTool - invalid command line", MessageBoxButtons.OK,
                         help ? MessageBoxIcon.Information : MessageBoxIcon.Error);
                 }
