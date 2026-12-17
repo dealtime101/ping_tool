@@ -123,9 +123,13 @@ namespace PingTool
                 _ when ex is ArgumentException { ParamName: "hostNameOrAddress" or "hostName" or "hostname" or "host" or "address" or "addresses" or "ipString" or "unicode" or "requestUri" }
                     => new("Bad addr", "Invalid address: " + ex.Message),   // "unicode": a name that IdnMapping refuses
                 _ when ex is ArgumentException => new("Bad arg", "Invalid setting: " + ex.Message),
-                // Raised by SslStream itself, or wrapped by the HTTP layer: both levels, as for the socket error above.
+                // Raised by SslStream itself, or wrapped by the HTTP layer: both levels, as for the socket error above. When Windows refused the
+                // negotiation the message only says "see inner exception": the number of that one is the cause (in hexadecimal, as the errors
+                // of the Windows security layer are documented: 0x80090331 = no TLS version or cipher in common).
                 _ when Find<System.Security.Authentication.AuthenticationException>(ex) is { } tls
-                    => new("TLS", "The secure connection could not be set up: " + tls.Message),
+                    => new("TLS", "The secure connection could not be set up: " + tls.Message
+                        + (Find<System.ComponentModel.Win32Exception>(tls) is { } cause
+                            ? " (system error 0x" + cause.NativeErrorCode.ToString("X8", System.Globalization.CultureInfo.InvariantCulture) + ")" : "")),
                 // A socket error with no sentence of its own above: its NAME (the same in every language) and the system's NUMBER, not the
                 // message of the system, which is in the language of the machine and made the CSV vary from one PC to another (as for the two
                 // unreachable cases above). The other exceptions are the runtime's, whose messages are English.

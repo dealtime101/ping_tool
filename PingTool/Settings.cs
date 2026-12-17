@@ -95,7 +95,7 @@ namespace PingTool
         // raised in them, and an incident that begins in one is marked planned. Edited in settings.json.
         public List<string> Maintenance { get; set; } = new();
 
-        public MaintenanceWindows GetMaintenance() => MaintenanceWindows.Parse(Maintenance, out _);
+        public MaintenanceWindows GetMaintenance() => MaintenanceWindows.Parse(Maintenance, out _, out _);
         public int DownAfter { get; set; } = HostMonitor.DefaultDownAfter;
 
         // A readable name and limits of their own for some targets, by address (see TargetOptions).
@@ -271,9 +271,11 @@ namespace PingTool
             Webhooks = good;
             CrashLog.KnowSecrets(readable);   // an exception text must never carry one of them into crash.log
             Maintenance = (Maintenance ?? new List<string>()).Where(w => !string.IsNullOrWhiteSpace(w)).Select(w => w.Trim()).ToList();
-            MaintenanceWindows.Parse(Maintenance, out var badWindows);
+            MaintenanceWindows.Parse(Maintenance, out var badWindows, out var overLimit);
             if (badWindows.Count > 0)
-                AddProblem(Loc.Count("st.windows", badWindows.Count, MaintenanceWindows.MaxWindows, string.Join("; ", badWindows.Take(3))));
+                AddProblem(Loc.Count("st.windows", badWindows.Count, string.Join("; ", badWindows.Take(3))));
+            if (overLimit.Count > 0)
+                AddProblem(Loc.Count("st.windows.over", overLimit.Count, MaintenanceWindows.MaxWindows, string.Join("; ", overLimit.Take(3))));
             ActiveProfile ??= "";
             Recent = (Recent ?? new List<string>())
                 .Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim())

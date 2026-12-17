@@ -176,6 +176,8 @@ namespace PingTool
             ["wf.back"] = ("Wi-Fi signal back to {0}% on \"{1}\"", "Wi-Fi au signal revenu à {0} % sur \"{1}\""),
             ["wf.unread"] = ("Wi-Fi details (network name, access point, signal) could not be read: Windows error {0}. They are not recorded until they can be.",
                 "Les détails du Wi-Fi (nom du réseau, point d'accès, signal) n'ont pas pu être lus : erreur Windows {0}. Ils ne sont pas notés tant qu'ils ne peuvent pas l'être."),
+            ["wf.denied"] = ("Wi-Fi details (network name, access point, signal) could not be read: Windows refused the access (error 5). On Windows 11, turn on the location services and the access of desktop apps in Settings > Privacy & security > Location. They are not recorded until then.",
+                "Les détails du Wi-Fi (nom du réseau, point d'accès, signal) n'ont pas pu être lus : Windows a refusé l'accès (erreur 5). Sous Windows 11, activez les services de localisation et l'accès des applications de bureau dans Paramètres > Confidentialité et sécurité > Localisation. Ils ne sont pas notés d'ici là."),
             ["wf.hidden"] = ("(hidden name)", "(nom masqué)"),
 
             // ---- what the sender hid

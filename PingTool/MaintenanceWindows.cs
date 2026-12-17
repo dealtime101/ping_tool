@@ -16,14 +16,17 @@ namespace PingTool
 
         public bool Any => windows.Count > 0;
 
-        // The windows of the list, and the entries that could not be read (each is said, not dropped in silence).
-        public static MaintenanceWindows Parse(IEnumerable<string>? entries, out List<string> ignored)
+        // The windows of the list, the entries that could not be read, and those that are right but come after the last one allowed (each is
+        // said, not dropped in silence, and with its own reason).
+        public static MaintenanceWindows Parse(IEnumerable<string>? entries, out List<string> unreadable, out List<string> overLimit)
         {
             var result = new MaintenanceWindows();
-            ignored = new List<string>();
+            unreadable = new List<string>();
+            overLimit = new List<string>();
             foreach (string entry in entries ?? Array.Empty<string>())
             {
-                if (result.windows.Count >= MaxWindows || !TryParseOne(entry, out var days, out var from, out var to)) ignored.Add(entry);
+                if (!TryParseOne(entry, out var days, out var from, out var to)) unreadable.Add(entry);
+                else if (result.windows.Count >= MaxWindows) overLimit.Add(entry);
                 else result.windows.Add((days, from, to));
             }
 

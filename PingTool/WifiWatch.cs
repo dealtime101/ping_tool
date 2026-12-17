@@ -28,6 +28,8 @@ namespace PingTool
         private const int OpcodeCurrentConnection = 7;   // wlan_intf_opcode_current_connection
         private const int InterfaceListHeader = 8, InterfaceInfoSize = 532, InterfaceStateOffset = 528;   // WLAN_INTERFACE_INFO: GUID, 256 characters, state
         private const int ServiceDoesNotExist = 1060, ServiceNotActive = 1062;   // no Wi-Fi service on this PC: nothing to say
+        private const int InvalidState = 5023;   // the card was disconnected between the list and the question: it is not connected
+        private const int AccessDenied = 5;   // Windows 11 24H2 and later: the access to the location is off, and the name of the network tells the location
 
         // The connection of one interface as WLAN_CONNECTION_ATTRIBUTES gives it; null when it is not connected or the data is too short to be one.
         internal static WifiState? ParseConnection(ReadOnlySpan<byte> data)
@@ -58,6 +60,7 @@ namespace PingTool
         public static WifiReading Read()
         {
             IntPtr handle = IntPtr.Zero;
+            int refused = 0;   // why a connected card could not be read
             try
             {
                 int result = Native.WlanOpenHandle(2, IntPtr.Zero, out _, out handle);
@@ -75,7 +78,13 @@ namespace PingTool
                         if (Marshal.ReadInt32(item, InterfaceStateOffset) != InterfaceConnected) continue;
 
                         var guid = Marshal.PtrToStructure<Guid>(item);
-                        if (Native.WlanQueryInterface(handle, ref guid, OpcodeCurrentConnection, IntPtr.Zero, out int size, out IntPtr data, IntPtr.Zero) != 0) continue;
+                        result = Native.WlanQueryInterface(handle, ref guid, OpcodeCurrentConnection, IntPtr.Zero, out int size, out IntPtr data, IntPtr.Zero);
+                        if (result != 0)
+                        {
+                            if (result != InvalidState) refused = result;
+                            continue;
+                        }
+
                         try
                         {
                             var bytes = new byte[Math.Clamp(size, 0, 4096)];
@@ -93,7 +102,8 @@ namespace PingTool
                     Native.WlanFreeMemory(list);
                 }
 
-                return new WifiReading(null);
+                // A card that IS connected and that Windows would not let us read is not "no Wi-Fi".
+                return refused != 0 ? Unavailable(refused) : new WifiReading(null);
             }
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException or ArgumentException or OverflowException)
             {
@@ -112,8 +122,8 @@ namespace PingTool
                 ? Loc.T("ui.wifi.read", s.Ssid, s.Bssid, s.Quality)
                 : reading.Unavailable ?? Loc.T("ui.wifi.none");
 
-        private static WifiReading Unavailable(int code) =>
-            new(null, Loc.T("wf.unread", code));
+        internal static WifiReading Unavailable(int code) =>
+            new(null, code == AccessDenied ? Loc.T("wf.denied") : Loc.T("wf.unread", code));
 
         private static class Native
         {

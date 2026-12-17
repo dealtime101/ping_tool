@@ -207,7 +207,7 @@ namespace PingTool
                 System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
                 webhooks?.Dispose();
                 FlushAutoLogAtExit();
-                SaveSettings(tell: e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing));
+                SaveSettings(tell: e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing), tellFailure: false);
             };
         }
 
@@ -473,7 +473,9 @@ namespace PingTool
         }
 
         // tell: false when Windows is closing the session (a box would hold it up; the copy is made all the same).
-        private void SaveSettings(bool tell = true)
+        // tellFailure: false where a box would stop something that goes on without the file: the close of the window, the start of a monitoring
+        // (nobody may be there to click). A save that failed is in crash.log in every case.
+        private void SaveSettings(bool tell = true, bool tellFailure = true)
         {
             settings.Address = cmbAddress.Text.Trim();
             // What the command line imposed for this launch is not what the user chose: keep the saved values.
@@ -506,8 +508,8 @@ namespace PingTool
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Losing the preferences must not stop the app from closing.
-                Debug.WriteLine("Settings not saved: " + ex.Message);
+                CrashLog.TryAppend(CrashLog.DefaultPath, CrashLog.Entry(ex, DateTimeOffset.Now, AppVersion.Display, fatal: false));
+                if (tellFailure) MessageBox.Show(Loc.T("st.notsaved", ex.Message, Settings.DefaultPath), "PingTool", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -933,7 +935,7 @@ namespace PingTool
 
                 foreach (var s in sessions) settings.AddRecent(s.Address);
                 RefreshAddressList();
-                SaveSettings();
+                SaveSettings(tellFailure: false);
 
                 isRunning = true;
                 hasRun = true;
