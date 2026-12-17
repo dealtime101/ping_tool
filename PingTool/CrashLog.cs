@@ -98,8 +98,20 @@ namespace PingTool
             }
         }
 
-        private static string? lastSignature, lastPath;
-        private static int repeats;
+        // The errors whose entry is in the file and which may come again, the most recent last. Several, not only the last one: two errors
+        // that take turns would each be new every time, and written in full every time.
+        // Written = how many repeats the last note in the file counts (1 = the entry alone). A repeat that is counted between two milestones is
+        // not in the file until a note says it: when a new error comes, or the process ends (FlushRepeats), the count so far is written, so
+        // that "10 times so far" is not all the file says of an error that came 57 times.
+        private sealed class Seen(string signature, string path)
+        {
+            public string Signature { get; } = signature;
+            public string Path { get; } = path;
+            public int Repeats = 1, Written = 1;
+        }
+
+        private const int MaxSeen = 8;
+        private static readonly List<Seen> recent = new();
 
         // What identifies an error: the entry without its first line (the time and the version) - but with whether it is FATAL, which is
         // on that line. The same error that PingTool survived a minute ago and now ends the process is not a repeat: counted as one, it
@@ -120,14 +132,32 @@ namespace PingTool
             return n == 1;
         }
 
-        // How many repeats the last note in the file counts (1 = the entry alone). A repeat that is counted between two milestones is not in
-        // the file until a note says it: when another error comes, or the process ends (FlushRepeats), the count so far is written, so that
-        // "10 times so far" is not all the file says of an error that came 57 times.
-        private static int writtenRepeats;
+        // The error is named by the first line of its entry: the entry right above the note can be that of another one.
+        private static string RepeatNote(Seen error, bool final = false)
+        {
+            string[] lines = error.Signature.Split("\r\n", 3);
+            string name = lines[0] == "FATAL" && lines.Length > 1 ? lines[1] : lines[0];
+            return DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)
+                + " The same error again: " + error.Repeats.ToString(CultureInfo.InvariantCulture) + (final ? " times in all" : " times so far")
+                + " (see the entry above: " + TextCut.Units(name.Split('\n')[0], 200) + ").\r\n\r\n";
+        }
 
-        private static string RepeatNote(int count, bool final = false) =>
-            DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)
-            + " The same error again: " + count.ToString(CultureInfo.InvariantCulture) + (final ? " times in all" : " times so far") + " (see the entry above).\r\n\r\n";
+        private static void Append(string path, string text, Action<string, string>? write) =>
+            (write ?? ((p, t) => File.AppendAllText(p, t, new UTF8Encoding(false))))(path, text);
+
+        // Writes the counts that the file does not say yet; true when there was one. Under `gate`.
+        private static bool WriteUnsaid(Action<string, string>? write, Func<string, bool>? exists)
+        {
+            bool any = false;
+            foreach (var error in recent.Where(r => r.Repeats > r.Written && (exists ?? File.Exists)(r.Path)))
+            {
+                Append(error.Path, RepeatNote(error, final: true), write);
+                error.Written = error.Repeats;
+                any = true;
+            }
+
+            return any;
+        }
 
         // The count of the repeats that the file does not say yet, written; true when a note was written. Called when the process ends. Only
         // while the entry that the note points at is in the file (a file deleted since holds none).
@@ -135,13 +165,7 @@ namespace PingTool
         {
             try
             {
-                lock (gate)
-                {
-                    if (lastSignature is null || lastPath is null || repeats <= writtenRepeats || !(exists ?? File.Exists)(lastPath)) return false;
-                    (write ?? ((p, text) => File.AppendAllText(p, text, new UTF8Encoding(false))))(lastPath, RepeatNote(repeats, final: true));
-                    writtenRepeats = repeats;
-                    return true;
-                }
+                lock (gate) return WriteUnsaid(write, exists);
             }
             catch (Exception)
             {
@@ -149,8 +173,8 @@ namespace PingTool
             }
         }
 
-        // Forgets the last error (what the tests use to start from nothing).
-        internal static void ForgetLast() { lock (gate) { lastSignature = null; lastPath = null; repeats = 0; writtenRepeats = 0; } }
+        // Forgets the errors seen (what the tests use to start from nothing).
+        internal static void ForgetLast() { lock (gate) recent.Clear(); }
 
         // False when it could not be written (no folder, disk full...): the caller says so, nothing is thrown. WHATEVER the cause: this is
         // the last-resort handler, called from the code that handles what nobody else caught, and an exception leaving it (a
@@ -169,24 +193,22 @@ namespace PingTool
                     // the user, a cleaner) holds no such entry, and the error is written in full again.
                     string original = entry;
                     string signature = SignatureOf(entry);
-                    bool repeat = signature.Length > 0 && signature == lastSignature && path == lastPath && (exists ?? File.Exists)(path);
-                    bool counted = repeat;
-                    // Another error: the count of the one before, if the file does not say it yet, is written first (it was counted, not written).
-                    if (!repeat && lastSignature is not null && lastPath is not null && repeats > writtenRepeats && (exists ?? File.Exists)(lastPath))
+                    if (!(exists ?? File.Exists)(path)) recent.RemoveAll(r => r.Path == path);
+                    var known = recent.Find(r => r.Signature == signature && r.Path == path);
+                    bool repeat = known is not null;
+                    // A new error: the counts that the file does not say yet are written first (they were counted, not written).
+                    if (known is null)
                     {
-                        try
-                        {
-                            (write ?? ((p, text) => File.AppendAllText(p, text, new UTF8Encoding(false))))(lastPath, RepeatNote(repeats, final: true));
-                            writtenRepeats = repeats;
-                        }
+                        try { WriteUnsaid(write, exists); }
                         catch (Exception) { }   // a note that did not reach the file is lost; the new entry is the one that matters
                     }
-
-                    if (repeat)
+                    else
                     {
-                        repeats++;
-                        if (!IsMilestone(repeats)) return true;   // counted, not written: it is in the entry above
-                        entry = RepeatNote(repeats);
+                        recent.Remove(known);   // the most recent last
+                        recent.Add(known);
+                        known.Repeats++;
+                        if (!IsMilestone(known.Repeats)) return true;   // counted, not written: it is in the entry above
+                        entry = RepeatNote(known);
                     }
 
                     bool reached = false;
@@ -209,28 +231,38 @@ namespace PingTool
                             System.Diagnostics.Debug.WriteLine("crash.log could not be rotated: " + ex.Message);
                         }
 
-                        // The entry that a note would send the reader to has just been moved to crash.log.1: the new file starts with the error in full.
-                        if (rotated && repeat) { entry = original; repeat = false; }
+                        // The entries that the notes would send the reader to have just been moved to crash.log.1: the new file starts with the error
+                        // in full, and the others are written in full again if they come back (their last counts go with their entries).
+                        if (rotated)
+                        {
+                            entry = original;
+                            repeat = false;
+                            foreach (var other in recent.Where(r => r != known && r.Path == path && r.Repeats > r.Written))
+                            {
+                                try { Append(path + ".1", RepeatNote(other, final: true), write); }
+                                catch (Exception) { }   // a count lost, not the entry
+                            }
 
-                        (write ?? ((p, text) => File.AppendAllText(p, text, new UTF8Encoding(false))))(path, entry);
+                            recent.RemoveAll(r => r.Path == path);
+                        }
+
+                        Append(path, entry, write);
                         reached = true;
                     }
                     finally
                     {
                         // The note of a milestone did not reach the file: the count goes back, so that the next occurrence is the same
                         // milestone again and tries once more, not an ordinary repeat that is counted and never written.
-                        if (!reached && counted) repeats--;
+                        if (!reached && known is not null) known.Repeats--;
                     }
 
                     // Only an entry that REACHED the file is the one the repeats refer to: after a failed write the next one must be written.
                     if (!repeat)
                     {
-                        lastSignature = signature.Length > 0 ? signature : null;
-                        lastPath = path;
-                        repeats = 1;
-                        writtenRepeats = 1;
+                        if (signature.Length > 0) recent.Add(new Seen(signature, path));
+                        if (recent.Count > MaxSeen) recent.RemoveAt(0);   // its count was written above, before the new entry
                     }
-                    else if (reached && counted) writtenRepeats = repeats;   // the note of a milestone is in the file: the count it says
+                    else known!.Written = known.Repeats;   // the note of a milestone is in the file: the count it says
                 }
 
                 return true;
