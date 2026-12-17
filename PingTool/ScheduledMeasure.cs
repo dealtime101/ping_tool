@@ -84,9 +84,11 @@ namespace PingTool
             try
             {
                 using var process = Process.Start(info)!;
-                string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+                // Read while it runs: reading to the end first would wait for a blocked schtasks for ever, before the limit below is looked at.
+                var output = process.StandardOutput.ReadToEndAsync();
+                var error = process.StandardError.ReadToEndAsync();
                 if (!process.WaitForExit(15000)) { process.Kill(); return (false, "The Task Scheduler did not answer in time."); }
-                return (process.ExitCode == 0, output.Trim());
+                return (process.ExitCode == 0, (output.GetAwaiter().GetResult() + error.GetAwaiter().GetResult()).Trim());
             }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
             {

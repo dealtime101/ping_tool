@@ -204,6 +204,7 @@ namespace PingTool
             ["ui.mk.applies"] = ("&Applies to", "&Pour"),
             ["ui.mk.applies.an"] = ("What the event applies to", "Ce que l'événement concerne"),
             ["ui.mk.all"] = ("All targets", "Toutes les cibles"),
+            ["ui.mk.empty"] = ("Write what happened first: an event without a text says nothing.", "Écrivez d'abord ce qui s'est passé : un événement sans texte ne dit rien."),
             ["ui.mk.help"] = ("The note shows on the timeline and in the report, and is kept in the log files when \"Save the log\" is on, so that you can see whether what you did changed anything. For one target, only its timeline shows the line.",
                 "La note apparaît sur la chronologie et dans le rapport, et elle est gardée dans les fichiers du journal quand « Enregistrer le journal » est coché, pour que vous voyiez si ce que vous avez fait a changé quelque chose. Pour une seule cible, seule sa chronologie montre le trait."),
 
@@ -244,6 +245,7 @@ namespace PingTool
             ["ui.sc.profile.an"] = ("Saved profile to measure with", "Profil enregistré avec lequel mesurer"),
             ["ui.sc.folder"] = ("&Folder for the reports (one file per run)", "Dossier des &rapports (un fichier par exécution)"),
             ["ui.sc.folder.an"] = ("Folder for the reports", "Dossier des rapports"),
+            ["ui.sc.browse"] = ("&Browse...", "Parco&urir..."),
             ["ui.sc.send"] = ("Send a one-line summary to the webhooks at the end", "Envoyer un résumé d'une ligne aux webhooks à la fin"),
             ["ui.sc.send.none"] = ("Send a summary at the end (no webhook is set)", "Envoyer un résumé à la fin (aucun webhook défini)"),
             ["ui.sc.help"] =("The task runs when you are logged on, with no window; it writes pingtool-<date>.html in that folder and its exit code says whether an incident was seen. Remove it later from the Task Scheduler (folder PingTool). The targets are the ones saved when you click Create.",
@@ -274,7 +276,9 @@ namespace PingTool
             ["ui.mask.preview"] = ("&Preview", "&Prévisualiser"),
             ["ui.mask.preview.an"] = ("Preview the report with these choices", "Prévisualiser le rapport avec ces choix"),
             ["ui.mask.previewfail"] = ("Could not show the preview: {0}", "Impossible d'afficher l'aperçu : {0}"),
-            ["ui.mask.keybox"] = ("What the pseudonyms of the report stand for (keep this: it is not in the file):\n\n{0}", "Ce que désignent les pseudonymes du rapport (gardez ceci : ce n'est pas dans le fichier) :\n\n{0}"),
+            ["ui.mask.keybox"] = ("What the pseudonyms of the report stand for (keep this: it is not in the file):", "Ce que désignent les pseudonymes du rapport (gardez ceci : ce n'est pas dans le fichier) :"),
+            ["ui.mask.copy"] = ("&Copy", "&Copier"),
+            ["ui.mask.copied"] = ("Copied", "Copié"),
 
             // ---- Incidents
             ["ui.in.title"] = ("PingTool - Incidents", "PingTool - Incidents"),

@@ -105,7 +105,44 @@ namespace PingTool
         public static void ShowKey(IWin32Window owner, IReadOnlyList<string> key)
         {
             if (key.Count == 0) return;
-            MessageBox.Show(owner, Loc.T("ui.mask.keybox", string.Join("\n", key)), "PingTool");
+            using var dialog = KeyWindow(key);
+            dialog.ShowDialog(owner);
+        }
+
+        // A box that scrolls, not a message box: with many targets and addresses that one is taller than the screen, its OK button included.
+        internal static Form KeyWindow(IReadOnlyList<string> key)
+        {
+            var dialog = new Form
+            {
+                AutoScaleDimensions = new SizeF(96F, 96F),
+                AutoScaleMode = AutoScaleMode.Dpi,
+                Text = "PingTool",
+                ClientSize = new Size(520, 360),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                ShowInTaskbar = false,
+                BackColor = Color.FromArgb(64, 64, 64),
+            };
+            var intro = new Label { Text = Loc.T("ui.mask.keybox"), ForeColor = Color.White, AutoSize = false, Location = new Point(12, 12), Size = new Size(496, 36) };
+            var list = new TextBox
+            {
+                Text = string.Join("\r\n", key), Multiline = true, ReadOnly = true, WordWrap = false, ScrollBars = ScrollBars.Both,
+                BackColor = Color.FromArgb(64, 64, 64), ForeColor = Color.White, Location = new Point(12, 52), Size = new Size(496, 260), AccessibleName = intro.Text,
+            };
+            var copy = new Button { Text = Loc.T("ui.mask.copy"), Location = new Point(318, 322), Size = new Size(94, 28), UseVisualStyleBackColor = true };
+            var close = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.OK, Location = new Point(418, 322), Size = new Size(90, 28), UseVisualStyleBackColor = true };
+            copy.Click += (_, _) =>
+            {
+                try { Clipboard.SetText(list.Text); copy.Text = Loc.T("ui.mask.copied"); }
+                catch (System.Runtime.InteropServices.ExternalException ex) { MessageBox.Show(dialog, ex.Message, "PingTool", MessageBoxButtons.OK, MessageBoxIcon.Warning); }   // another program holds the clipboard
+            };
+            dialog.Controls.AddRange(new Control[] { intro, list, copy, close });
+            dialog.AcceptButton = close;
+            dialog.CancelButton = close;
+            dialog.ActiveControl = close;   // a text box that gets the focus first opens with its whole text selected
+            return dialog;
         }
     }
 }

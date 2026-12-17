@@ -58,8 +58,11 @@ namespace PingTool
             Controls.Add(profile);
 
             Controls.Add(Caption(Loc.T("ui.sc.folder"), 12, 234));
-            folder = new TextBox { Location = new Point(12, 254), Size = new Size(396, 23), Text = defaultFolder, AccessibleName = Loc.T("ui.sc.folder.an") };
+            folder = new TextBox { Location = new Point(12, 254), Size = new Size(296, 23), Text = defaultFolder, AccessibleName = Loc.T("ui.sc.folder.an") };
             Controls.Add(folder);
+            var browse = new Button { Text = Loc.T("ui.sc.browse"), Location = new Point(314, 252), Size = new Size(94, 27), UseVisualStyleBackColor = true };
+            browse.Click += (_, _) => Browse();
+            Controls.Add(browse);
 
             // Off unless asked for: it sends something out of the PC. Without a webhook there is nowhere to send it.
             string sendText = Loc.T(hasWebhooks ? "ui.sc.send" : "ui.sc.send.none");
@@ -78,10 +81,26 @@ namespace PingTool
             CancelButton = cancel;
             Controls.Add(create);
             Controls.Add(cancel);
-            create.Click += (_, _) => Create();
+            create.Click += async (_, _) => await Create(create);
         }
 
-        private void Create()
+        // While the task is being created the window stays, to say whether it was: closing it would leave the person not knowing.
+        private bool creating;
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (creating && e.CloseReason != CloseReason.WindowsShutDown) e.Cancel = true;
+            base.OnFormClosing(e);
+        }
+
+        private void Browse()
+        {
+            string current = folder.Text.Trim();
+            using var dialog = new FolderBrowserDialog { InitialDirectory = Directory.Exists(current) ? current : "" };
+            if (dialog.ShowDialog(this) == DialogResult.OK) folder.Text = dialog.SelectedPath;
+        }
+
+        private async Task Create(Button create)
         {
             string dir = folder.Text.Trim();
             if (dir.Length == 0 || dir.Any(char.IsControl) || !Path.IsPathFullyQualified(dir))
@@ -103,7 +122,20 @@ namespace PingTool
                 return;
             }
 
-            var (ok, text) = ScheduledMeasure.Run(args);
+            // Off the window's thread: the Task Scheduler can take up to 15 s to answer (or not to).
+            creating = true;
+            create.Enabled = false;
+            UseWaitCursor = true;
+            bool ok;
+            string text;
+            try { (ok, text) = await Task.Run(() => ScheduledMeasure.Run(args)); }
+            finally
+            {
+                creating = false;
+                create.Enabled = true;
+                UseWaitCursor = false;
+            }
+
             MessageBox.Show(this, Loc.T(ok ? "ui.sc.created" : "ui.sc.notcreated", text),
                 "PingTool", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             if (ok) DialogResult = DialogResult.OK;

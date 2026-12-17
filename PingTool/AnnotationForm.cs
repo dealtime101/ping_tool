@@ -67,7 +67,13 @@ namespace PingTool
             ok.Click += (_, _) =>
             {
                 Result = NetworkEvent.FromNote(text.Text, new DateTimeOffset(when.Value), scope.SelectedIndex == 1 ? targetName : null, scope.SelectedIndex == 1 ? targetAddress : null);
-                if (Result is null) { text.Focus(); return; }
+                if (Result is null)
+                {
+                    MessageBox.Show(this, Loc.T("ui.mk.empty"), "PingTool");
+                    text.Focus();
+                    return;
+                }
+
                 DialogResult = DialogResult.OK;
             };
         }
