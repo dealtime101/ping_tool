@@ -23,6 +23,9 @@ namespace PingTool
             string rest = text[(sep + 3)..];
             int end = rest.AsSpan().IndexOfAny(HostEnd);
             string authority = end < 0 ? rest : rest[..end], tail = end < 0 ? "" : rest[end..];
+            // What follows the "#" is how the target is probed (#family=4 and #family=6 are two targets), so it stays in the key. A "#" with
+            // nothing after it says nothing: the same target as without it.
+            if (tail.Length > 0 && tail.IndexOf('#') == tail.Length - 1) tail = tail[..^1];
             // The authority is [user[:password]@]host[:port]: only the host (and the port, which has no letters worth the name) ignores the
             // case. A user name or a password is case-sensitive: "user:Secret@" is not "user:secret@". The last "@"
             // ends the user information (a password may hold an unencoded one; the path and the query, after it, never count).
