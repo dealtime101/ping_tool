@@ -56,8 +56,9 @@ namespace PingTool
 
             var args = new List<string> { "/Create", "/TN", Folder + "\\" + taskName, "/TR", command, "/F" };
             string[] codes = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
-            if (days.Distinct().Count() == 7) args.AddRange(new[] { "/SC", "DAILY" });
-            else args.AddRange(new[] { "/SC", "WEEKLY", "/D", string.Join(",", days.Distinct().OrderBy(d => ((int)d + 6) % 7).Select(d => codes[(int)d])) });   // Monday first
+            args.Add("/SC");
+            if (days.Distinct().Count() == 7) args.Add("DAILY");
+            else args.AddRange(new[] { "WEEKLY", "/D", string.Join(",", days.Distinct().OrderBy(d => ((int)d + 6) % 7).Select(d => codes[(int)d])) });   // Monday first
             args.AddRange(new[] { "/ST", startTime.ToString(@"hh\:mm", CultureInfo.InvariantCulture) });
             return args;
         }
