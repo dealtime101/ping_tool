@@ -40,23 +40,27 @@ namespace PingTool
 
         // The targets of the last outage told as a group, still waiting to be told back up together: address -> name.
         private readonly Dictionary<string, string> open = new();
+        private readonly HashSet<string> group = new();   // every address of that outage, the ones already back included
         private DateTimeOffset openSince;
-        private int openCount;
 
         public void Reset()
         {
             held.Clear();
             open.Clear();
-            openCount = 0;
+            group.Clear();
         }
 
-        // A summary of several targets down has just been told: those targets are now followed until all of them are back.
+        // A summary of several targets down has just been told: those targets are now followed until all of them are back. One that had come
+        // back and goes down again, alone, before the others are back is followed again: "all back" would be false without it.
         public void Announce(IReadOnlyList<HeldAlert> downs)
         {
-            if (downs.Count < 2) return;
+            if (downs.Count < 2 && !(open.Count > 0 && downs.Any(d => group.Contains(d.Address)))) return;
             if (open.Count == 0) openSince = downs.Min(d => d.Time);
-            foreach (var d in downs) open[d.Address] = d.Name;
-            openCount = open.Count;
+            foreach (var d in downs)
+            {
+                open[d.Address] = d.Name;
+                group.Add(d.Address);
+            }
         }
 
         // Targets are back up: the text that says the whole group is back, or null while some of it is still down (or when no group was told).
@@ -66,31 +70,36 @@ namespace PingTool
             foreach (var u in ups) open.Remove(u.Address);
             if (open.Count > 0) return null;
 
-            string text = Loc.T("alert.group.allup", openCount, IncidentLog.FormatDuration(now - openSince));
-            openCount = 0;
+            string text = Loc.T("alert.group.allup", group.Count, IncidentLog.FormatDuration(now - openSince));
+            group.Clear();
             return text;
         }
 
-        // Targets of a declared service are shown together: "Mail (a, b), c".
-        private static List<string> Shown(IReadOnlyList<HeldAlert> items)
+        // Targets of a declared service are shown together: "Mail (a, b), c". At most NamesShown targets are named, in a service or not, and the
+        // others are counted: "Mail (a, b, c, d) (+26 more)".
+        private static string Shown(IReadOnlyList<HeldAlert> items)
         {
             var shown = new List<string>();
-            foreach (var group in items.GroupBy(i => i.Service ?? "", StringComparer.OrdinalIgnoreCase))
+            int left = NamesShown, more = 0;
+            foreach (var service in items.GroupBy(i => i.Service ?? "", StringComparer.OrdinalIgnoreCase))
             {
-                var names = group.Select(i => i.Name).Distinct().ToList();
-                if (group.Key.Length > 0 && names.Count > 1) shown.Add($"{group.Key} ({string.Join(", ", names)})");
+                var all = service.Select(i => i.Name).Distinct().ToList();
+                var names = all.Take(left).ToList();
+                left -= names.Count;
+                more += all.Count - names.Count;
+                if (names.Count == 0) continue;
+                if (service.Key.Length > 0 && all.Count > 1) shown.Add($"{service.Key} ({string.Join(", ", names)})");
                 else shown.AddRange(names);
             }
 
-            return shown;
+            return string.Join(", ", shown) + (more > 0 ? " " + Loc.T("alert.group.more", more) : "");
         }
 
         // The text of several alerts of one kind told as one: how many, which, and for the targets back up how long the longest outage lasted.
         public static string Summary(IReadOnlyList<HeldAlert> items)
         {
             var names = items.Select(i => i.Name).Distinct().ToList();
-            var shown = Shown(items);
-            string list = string.Join(", ", shown.Take(NamesShown)) + (shown.Count > NamesShown ? " " + Loc.T("alert.group.more", shown.Count - NamesShown) : "");
+            string list = Shown(items);
             if (items[0].Change == HostChange.Down) return Loc.T("alert.group.down", names.Count, list);
 
             TimeSpan? longest = items.Where(i => i.Outage is not null).Select(i => i.Outage!.Value).DefaultIfEmpty().Max();
