@@ -109,6 +109,9 @@ namespace PingTool
         {
             try
             {
+                // What the file is, for a save to find out whether another window wrote it since. Taken BEFORE the reading: a write that comes
+                // in between costs a merge for nothing, whereas taken after, it would pass for read and be wiped out by that save.
+                var before = Stamp(path);
                 string text = File.ReadAllText(path);   // IOException, UnauthorizedAccess and a path NotSupported all come from here: a file problem
                 try
                 {
@@ -116,7 +119,7 @@ namespace PingTool
                     // aside and said, not taken for "nothing to read" (which the next save would replace without a word).
                     var s = JsonSerializer.Deserialize<Settings>(text, ReadOptions) ?? throw new JsonException("The file holds null, not settings.");
                     s.Normalize();
-                    s.stamp = Stamp(path);   // what the file was when it was read: a save finds out whether another window wrote it since
+                    s.stamp = before;
                     return s;
                 }
                 catch (NotSupportedException ex)
