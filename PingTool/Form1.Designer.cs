@@ -217,7 +217,7 @@
             //
             numSlow.AccessibleName = "Slow above (ms)";
             numSlow.Location = new Point(30, 435);
-            numSlow.Maximum = new decimal(new int[] { 60000, 0, 0, 0 });
+            numSlow.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
             numSlow.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numSlow.Name = "numSlow";
             numSlow.Size = new Size(80, 23);

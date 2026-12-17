@@ -13,7 +13,7 @@ namespace PingTool
         public static readonly (int Min, int Max) IntervalMs = (100, 60_000);
         public static readonly (int Min, int Max) TimeoutMs = (100, 10_000);
         public static readonly (int Min, int Max) PacketSize = (1, 65_500);
-        public static readonly (int Min, int Max) DegradedLatencyMs = (1, 60_000);
+        public static readonly (int Min, int Max) DegradedLatencyMs = (1, 10_000);   // no reply takes longer than the longest timeout
         public static readonly (int Min, int Max) DegradedLossPercent = (1, 100);
         public static readonly (int Min, int Max) DownAfter = (1, 20);
 
