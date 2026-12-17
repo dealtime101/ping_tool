@@ -42,6 +42,9 @@ namespace PingTool
                 AccessibleName = Loc.T("ui.tr.an"),
                 Text = Loc.T("ui.tr.tracing", session.Address, ip),
             };
+            // The caret is placed here: a text box that gets the focus with no selection made selects its whole text, and the route would be
+            // taken for one the reader is copying from, and not followed down (see LiveTextRule).
+            output.Select(output.TextLength, 0);
             output.Disposed += (_, _) => mono.Dispose();
             var close = new Button { Text = Loc.T("ui.close"), Location = new Point(470, 294), Size = new Size(80, 28), DialogResult = DialogResult.Cancel,
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Right, UseVisualStyleBackColor = true };
