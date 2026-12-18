@@ -40,7 +40,8 @@ namespace PingTool
             ["timeline.ongoing"] = ("still going on, {0}", "toujours en cours, {0}"),
             ["timeline.small"] = ("The window is too small to draw the chart: make it taller.", "La fenêtre est trop petite pour dessiner le graphique : agrandissez-la."),
             ["timeline.network"] = ("Network changes of this PC and notes (cyan lines): ", "Changements du réseau de ce PC et notes (traits cyan) : "),
-            ["timeline.more"] = (" (+{0} more)", " (+{0} de plus)"),
+            ["timeline.wifi"] = ("Wi-Fi signal (blue band, 0 to 100%; blank = no reading, dashes = weak, {0}%, vertical line = other access point): {1}", "Signal Wi-Fi (bande bleue, 0 à 100 % ; vide = aucune lecture, tirets = faible, {0} %, trait vertical = autre point d'accès) : {1}"),
+            ["timeline.more"] =(" (+{0} more)", " (+{0} de plus)"),
             ["timeline.periods"] = ("Over the session, period by period: {0}.", "Au fil de la session, période par période : {0}."),
             ["timeline.period"] = ("from {0}: average {1} ms, {2}% lost", "dès {0} : moyenne {1} ms, {2} % perdus"),
             ["timeline.period.one"] = ("from {0}: average {1} ms, {2}% lost", "dès {0} : moyenne {1} ms, {2} % perdu"),   // French: below 2 the word is singular

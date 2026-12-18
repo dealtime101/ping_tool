@@ -40,6 +40,10 @@ namespace PingTool
         public Color Network => highContrast ? Fit(SystemColors.Highlight) : Color.Cyan;
         public Color CutMark => highContrast ? Fit(SystemColors.HotTrack) : Color.OrangeRed;
 
+        // The Wi-Fi band: the lowest signal of a column, and above it up to the highest (3:1 against the plot for both).
+        public Color WifiLow => highContrast ? Fit(SystemColors.Highlight) : Color.FromArgb(120, 170, 255);
+        public Color WifiHigh => highContrast ? Fit(SystemColors.GrayText) : Color.FromArgb(170, 100, 149, 237);
+
         // The share of lost pings in a column: the stronger the red, the larger the share; in high contrast one opaque colour, the width of
         // the bar and its position at the bottom say the rest.
         // The weakest red is still a graphic that carries information (a column with a single lost ping, often the one to find), which asks

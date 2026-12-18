@@ -42,6 +42,7 @@ namespace PingTool
         // address nor the gateway, so no system event announces it (see WifiWatch).
         private readonly System.Windows.Forms.Timer wifiTimer = new() { Interval = 5000 };
         private WifiTracker wifi = new();
+        private readonly WifiHistory wifiHistory = new();   // of the run, like networkEvents: for the timeline and the report
         private bool wifiReading;   // a reading is under way (it runs off the window's thread): not a second one on top of it
         // Alerts also go to the webhooks of settings.json, in the background (see WebhookSender); null when none.
         private WebhookSender? webhooks;
@@ -985,6 +986,7 @@ namespace PingTool
                 networkReadFailureSaid = false;
                 lastNetwork = NetworkWatch.Snapshot(out _);
                 wifi = new WifiTracker();
+                wifiHistory.Clear();
                 wifiTimer.Start();
                 PollWifi();
                 incidents.Clear();
@@ -1370,7 +1372,7 @@ namespace PingTool
                     s.Stats.LossPercent, s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
                     s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures(), s.Stats.First, s.Stats.LastAt)).ToList(),
                 Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
-                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos);
+                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples);
 
             // The pings of the same moment as the figures above (a copy): the monitoring goes on behind the boxes that follow, and the
             // archive would hold pings, even a whole outage, that its report does not count.
@@ -1558,7 +1560,7 @@ namespace PingTool
                 return;
             }
 
-            using var dialog = new TimelineForm(snapshot, incidents.Incidents.ToList(), hosts, selected?.Address, log.DroppedNote, networkEvents.ToList());
+            using var dialog = new TimelineForm(snapshot, incidents.Incidents.ToList(), hosts, selected?.Address, log.DroppedNote, networkEvents.ToList(), wifiHistory.Samples);
             dialog.ShowDialog(this);
         }
 
@@ -1854,6 +1856,7 @@ namespace PingTool
                 if (!isRunning || tracker != wifi) return;
 
                 var reading = task.IsCompletedSuccessfully ? task.Result : new WifiReading(null);
+                wifiHistory.Add(DateTimeOffset.Now, reading.State);
                 foreach (string text in tracker.Observe(reading)) networkEvents.Add(new NetworkEvent(DateTimeOffset.Now, text));
             }), TaskScheduler.Default);
         }

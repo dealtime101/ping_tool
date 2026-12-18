@@ -119,7 +119,8 @@ namespace PingTool
 
         // What a screen reader says about the chart: the summary, then the incidents of THIS host in order (the first few), then the
         // network changes - everything the stripes and the lines say to the eye.
-        internal static string Accessible(TimelineData d, IReadOnlyList<Incident> incidents, IReadOnlyList<NetworkEvent> network, int shown = 5)
+        internal static string Accessible(TimelineData d, IReadOnlyList<Incident> incidents, IReadOnlyList<NetworkEvent> network, int shown = 5,
+                                           IReadOnlyList<WifiSample>? wifi = null)
         {
             string text = Describe(d);
             if (d.IsEmpty) return text;
@@ -144,7 +145,16 @@ namespace PingTool
             }
 
             string? net = DescribeNetwork(network, d.From, d.To);
-            return net is null ? text : text + "\n" + net;
+            string? signal = DescribeWifi(d, wifi);
+            return text + (net is null ? "" : "\n" + net) + (signal is null ? "" : "\n" + signal);
+        }
+
+        // The Wi-Fi band in words; null when there is none to draw.
+        internal static string? DescribeWifi(TimelineData d, IReadOnlyList<WifiSample>? wifi)
+        {
+            if (d.IsEmpty || WifiBand.Build(wifi ?? Array.Empty<WifiSample>(), d.From, d.To, 1, 1) is not { } band) return null;
+            var c = CultureInfo.CurrentCulture;
+            return Loc.T("timeline.wifi", WifiWatch.WeakBelow, band.Describe(c, t => t.ToLocalTime().ToString("G", c)));
         }
 
         public const int MinPlotHeight = 20;

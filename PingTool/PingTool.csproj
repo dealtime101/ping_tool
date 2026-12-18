@@ -615,8 +615,9 @@
          1.21.537 = timeouts: a dns:// question to a named resolver is sent again when no answer comes (PIN599.126);
          1.21.538 = feature: outages that come back at a regular interval or at the same time of day are pointed out in the incident window and the report (PIN599.2);
          1.21.539 = feature: a test of the connection under load, at rest, during a download and during an upload (PIN599.3);
-         1.21.540 = feature: a short text for the support of a provider, to correct and copy, from the box that precedes a report (PIN599.4) -->
-    <Version>1.21.540</Version>
+         1.21.540 = feature: a short text for the support of a provider, to correct and copy, from the box that precedes a report (PIN599.4);
+         1.21.541 = feature: the Wi-Fi signal as a band under the session timeline, on the same time scale, and in the report (PIN599.5) -->
+    <Version>1.21.541</Version>
   </PropertyGroup>
 
   <ItemGroup>

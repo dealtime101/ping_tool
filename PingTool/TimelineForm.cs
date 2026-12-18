@@ -19,6 +19,10 @@ namespace PingTool
         private TimelineData data = Timeline.Build(Array.Empty<LogEntry>(), "", 1);
         private IReadOnlyList<Incident> incidents = Array.Empty<Incident>();
         private IReadOnlyList<NetworkEvent> networkEvents = Array.Empty<NetworkEvent>();
+        private IReadOnlyList<WifiSample> wifi = Array.Empty<WifiSample>();
+
+        // The band of the Wi-Fi signal, under the time labels, and the gap above it (at 100 %); only there when there is a signal to show.
+        public const int WifiHeight = 30, WifiGap = 6;
 
         // The colours: the dark palette, or the system's in a high-contrast theme (looked at again when the theme changes).
         private TimelinePalette palette = TimelinePalette.For(SystemInformation.HighContrast);
@@ -43,7 +47,7 @@ namespace PingTool
         // What a screen reader gets: the picture says nothing, so the figures are written out - computed when asked, not at each redraw.
         private sealed class TimelineAccessibleObject(TimelineChart owner) : ControlAccessibleObject(owner)
         {
-            public override string? Description => Timeline.Accessible(owner.data, owner.incidents, owner.networkEvents);
+            public override string? Description => Timeline.Accessible(owner.data, owner.incidents, owner.networkEvents, wifi: owner.wifi);
         }
 
         protected override AccessibleObject CreateAccessibilityInstance() => new TimelineAccessibleObject(this);
@@ -64,9 +68,10 @@ namespace PingTool
 
         public int PlotWidth => Math.Max(20, Width - LeftMargin - RightMargin);
 
-        public void Show(TimelineData d, IReadOnlyList<Incident> inc, IReadOnlyList<NetworkEvent>? network = null)
+        public void Show(TimelineData d, IReadOnlyList<Incident> inc, IReadOnlyList<NetworkEvent>? network = null, IReadOnlyList<WifiSample>? signal = null)
         {
             data = d;
+            wifi = signal ?? Array.Empty<WifiSample>();
             incidents = inc;
             networkEvents = network ?? Array.Empty<NetworkEvent>();
             Remeasure();
@@ -110,6 +115,9 @@ namespace PingTool
         private void PaintChart(Graphics g)
         {
             int plotW = PlotWidth, plotH = Height - TopMargin - BottomMargin;
+            // The same range and the same columns as the plot above: what is under a peak happened at that moment.
+            var signal = data.IsEmpty ? null : WifiBand.Build(wifi, data.From, data.To, plotW, data.Buckets.Count);
+            if (signal is not null) plotH -= Px(WifiHeight) + Px(WifiGap);
             using var grey = new SolidBrush(palette.Text);
 
             string? nothing = Timeline.NothingToDraw(data.IsEmpty, plotH);
@@ -128,6 +136,9 @@ namespace PingTool
             float cell = Math.Max(1f, (float)plotW / data.Buckets.Count);
 
             g.TranslateTransform(LeftMargin, TopMargin);
+
+            int bandTop = plotH + BottomMargin + Px(WifiGap);
+            if (signal is not null) PaintWifi(g, signal, bandTop, Px(WifiHeight), plotW);
 
             foreach (var (x0, x1, kind) in shapes.Bands)
             {
@@ -196,6 +207,34 @@ namespace PingTool
             g.ResetTransform();
             TextRenderer.DrawText(g, TopLabel(data), Font, new Point(Px(2), TopMargin), palette.Text, MarginLabelFlags);
             TextRenderer.DrawText(g, "0", Font, new Point(Px(2), TopMargin + plotH - Font.Height), palette.Text, MarginLabelFlags);
+            if (signal is not null) TextRenderer.DrawText(g, "Wi-Fi", Font, new Point(Px(2), TopMargin + bandTop + (Px(WifiHeight) - Font.Height) / 2), palette.Text, MarginLabelFlags);
+        }
+
+        // Each column is filled to its lowest signal, then lighter to its highest; a column without a reading stays empty.
+        private void PaintWifi(Graphics g, WifiBand band, int top, int height, int width)
+        {
+            float Y(int quality) => top + (height - 1) * (1 - quality / 100f);
+            using var low = new SolidBrush(palette.WifiLow);
+            using var high = new SolidBrush(palette.WifiHigh);
+            // Whole pixels, side by side: smoothed edges would draw a seam between two columns.
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+            foreach (var (x, w, min, max) in band.Columns)
+            {
+                float left = MathF.Round(x), right = MathF.Round(x + w);
+                g.FillRectangle(high, left, Y(max), right - left, Y(min) - Y(max));
+                g.FillRectangle(low, left, Y(min), right - left, top + height - 1 - Y(min));
+            }
+
+            // Light dashes on a dark line: seen on the blue and on the empty plot.
+            using var under = new Pen(palette.Back);
+            g.DrawLine(under, 0, Y(WifiWatch.WeakBelow), width, Y(WifiWatch.WeakBelow));
+            using var weak = new Pen(palette.Text) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash };
+            g.DrawLine(weak, 0, Y(WifiWatch.WeakBelow), width, Y(WifiWatch.WeakBelow));
+            using var axis = new Pen(palette.Axis);
+            g.DrawLine(axis, 0, top + height - 1, width, top + height - 1);
+            using var mark = new Pen(palette.BoxText, Px(2));
+            foreach (float x in band.Marks) g.DrawLine(mark, Math.Min(x, width - 1), top, Math.Min(x, width - 1), top + height - 1);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         }
     }
 
@@ -206,6 +245,7 @@ namespace PingTool
         private readonly string? droppedNote;
         private readonly IReadOnlyList<NetworkEvent> networkEvents;
         private readonly IReadOnlyList<Incident> incidents;
+        private readonly IReadOnlyList<WifiSample> wifi;
         private readonly ComboBox hostBox = new() { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(10, 10), Size = new Size(260, 23), AccessibleName = Loc.T("timeline.target") };
         private readonly TimelineChart chart = new() { Location = new Point(10, 42), Size = new Size(740, 246), AccessibleName = Loc.T("timeline.chart"), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
         // The summary, up to six lines: the four of Timeline.Describe (the figures of the session, the slowest period, the worst loss, the peak
@@ -218,8 +258,10 @@ namespace PingTool
 
         // droppedNote: what to say when the log has let its oldest pings go (null = nothing lost).
         public TimelineForm(IReadOnlyCollection<LogEntry> entries, IReadOnlyList<Incident> incidents, IEnumerable<string> hosts, string? selected,
-                            string? droppedNote = null, IReadOnlyList<NetworkEvent>? networkEvents = null)
+                            string? droppedNote = null, IReadOnlyList<NetworkEvent>? networkEvents = null, IReadOnlyList<WifiSample>? wifi = null)
         {
+            this.wifi = wifi?.ToArray() ?? Array.Empty<WifiSample>();
+            bool signal = this.wifi.Any(w => w.State is not null);
             // A snapshot IS a copy made here: IReadOnlyList and IReadOnlyCollection only say that THIS code does not write to what it was given,
             // not that nobody else does. A caller that handed over its live list would otherwise see the window redraw another session at the
             // next resize or change of host. (The callers copy too; the window lives as long as its dialog, so the double copy is short-lived.)
@@ -253,6 +295,7 @@ namespace PingTool
             chart.SizeChanged += (_, _) => Redraw();   // a wider chart gets more columns
             Controls.AddRange(new Control[] { hostBox, chart, summary, note, close });
             DpiScale.ScaleWindow(this);   // before LayoutBottom, which works in the pixels of the screen
+            if (signal) ClientSize = new Size(ClientSize.Width, ClientSize.Height + Px(70));   // the band and its sentence, not taken from the chart
             legendLabel = note;
             ApplyColors();
 
@@ -263,7 +306,7 @@ namespace PingTool
             {
                 // The distances are those of 96 DPI scaled to the screen like everything else here: at 200 % a gap of 6 px is a hair, and
                 // a chart kept at 60 px is a strip. Read at each layout, the DPI of the window can change.
-                int gap = Px(6), minChart = Px(60), edge = Px(10), minWidth = Px(100);
+                int gap = Px(6), minChart = Px(60) + (signal ? Px(TimelineChart.WifiHeight) + Px(TimelineChart.WifiGap) : 0), edge = Px(10), minWidth = Px(100);
                 int width = Math.Max(minWidth, close.Left - note.Left - gap);   // from the left margin to the Close button
                 int noteHeight = note.GetPreferredSize(new Size(width, 0)).Height;
                 note.SetBounds(note.Left, ClientSize.Height - noteHeight - gap, width, noteHeight);
@@ -326,9 +369,10 @@ namespace PingTool
                 // A note that applies to one target is a line on the timeline of that target only; the changes of the PC and the notes
                 // for all targets are on every timeline.
                 var forThisHost = networkEvents.Where(n => n.Target is null || TargetKey.Same(n.Target, host)).ToList();
-                chart.Show(data, incidents, forThisHost);
+                chart.Show(data, incidents, forThisHost, wifi);
                 string? network = data.IsEmpty ? null : Timeline.DescribeNetwork(forThisHost, data.From, data.To);
-                summary.Text = Timeline.Describe(data) + (network is null ? "" : "\n" + network) + (droppedNote is null ? "" : "\n" + droppedNote);
+                string? band = Timeline.DescribeWifi(data, wifi);
+                summary.Text = Timeline.Describe(data) + (network is null ? "" : "\n" + network) + (band is null ? "" : "\n" + band) +(droppedNote is null ? "" : "\n" + droppedNote);
                 layoutBottom?.Invoke();
             }
         }

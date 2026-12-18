@@ -42,7 +42,9 @@ namespace PingTool
         // cannot be worked out once the addresses are hidden.
         IReadOnlyList<FaultSide>? Sides = null,
         // Made for a provider: only the outages that point beyond the router are listed, with their routes.
-        bool ProviderView = false);
+        bool ProviderView = false,
+        // The readings of the Wi-Fi signal during the period (null = none kept). The report shows the curve, never the names in them.
+        IReadOnlyList<WifiSample>? Wifi = null);
 
     // A self-contained diagnostic report: ONE html file, no script, no external resource, graphs
     // drawn as inline SVG. Meant to be sent to an ISP or an IT team who do not have PingTool.
@@ -191,6 +193,13 @@ namespace PingTool
                 // The same pings as text, in time order, for who cannot read the curve (the red ticks are the only mark of a loss).
                 if (x.History.Count > 0)
                     h.AppendLine(c, $"<details><summary>{H("rp.graph.text", x.History.Count.ToString(c), Who(x))}</summary><p>{E(SamplesText(x.History, c))}</p></details>");
+            }
+
+            if (d.Wifi is not null && WifiBand.Build(d.Wifi, d.RunStart, end, GraphWidth, GraphWidth / 4) is { } wifi)
+            {
+                h.AppendLine(c, $"<h2>{L("rp.wifi")}</h2>");
+                h.AppendLine(c, $"<p>{WifiSvg(wifi, d, end, c, Loc.T("rp.wifi") + ": " + wifi.Describe(c, T))}<br />{E(EndSentence(wifi.Describe(c, T)))}</p>");
+                h.AppendLine(c, $"<p><small>{L("rp.wifi.note", WifiWatch.WeakBelow)}</small></p>");
             }
 
             // When the cuts happen: one grid per target, a row per day, a column per hour, coloured by the share of lost pings.
@@ -361,6 +370,41 @@ namespace PingTool
         // "12, 14, lost, 13 (ms; oldest first)": every ping in time order, a loss in words.
         internal static string SamplesText(IReadOnlyList<long> history, CultureInfo c) =>
             Loc.T("rp.samples", string.Join(", ", history.Select(v => v < 0 ? Loc.T("rp.sample.lost") : v.ToString(c))));
+
+        // The signal over the whole period, with the outages behind it and a few dates under it (the graphs above show the last pings only).
+        private static string WifiSvg(WifiBand band, ReportData d, DateTimeOffset end, CultureInfo c, string alt)
+        {
+            const int Height = 60;
+            string a = WebUtility.HtmlEncode(alt);
+            string F(double v) => v.ToString("0.#", c);
+            double X(DateTimeOffset t) => Math.Clamp((t - d.RunStart).Ticks / (double)(end - d.RunStart).Ticks, 0, 1) * GraphWidth;
+            double Y(int quality) => Height * (1 - quality / 100.0);
+            var s = new StringBuilder();
+            void Rect(double x, double y, double w, double h, string fill) => s.Append(c, $"<rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(w)}\" height=\"{F(h)}\" fill=\"{fill}\" />");
+            void Line(double x0, double y0, double x1, double y1, string style) => s.Append(c, $"<line x1=\"{F(x0)}\" y1=\"{F(y0)}\" x2=\"{F(x1)}\" y2=\"{F(y1)}\" {style} />");
+
+            s.Append(c, $"<svg xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"{a}\" width=\"{GraphWidth}\" height=\"{Height + 16}\" viewBox=\"0 0 {GraphWidth} {Height + 16}\"><title>{a}</title>");
+            foreach (var i in d.Incidents.Where(i => i.Kind == IncidentKind.Outage && i.Start < end && (i.End ?? end) > d.RunStart))
+                Rect(X(i.Start), 0, Math.Max(2, X(i.End ?? end) - X(i.Start)), Height, "#f4b6b0");
+            foreach (var (x, w, low, high) in band.Columns)
+            {
+                Rect(x, Y(high), w, Y(low) - Y(high), "#8fb8e8");
+                Rect(x, Y(low), w, Height - Y(low), "#0b6bcb");
+            }
+
+            // Dark dashes on a white line: seen on the blue and on the blank.
+            Line(0, Y(WifiWatch.WeakBelow), GraphWidth, Y(WifiWatch.WeakBelow), "stroke=\"#fff\"");
+            Line(0, Y(WifiWatch.WeakBelow), GraphWidth, Y(WifiWatch.WeakBelow), "stroke=\"#000\" stroke-dasharray=\"4 3\"");
+            foreach (float x in band.Marks) Line(x, 0, x, Height, "stroke=\"#000\" stroke-width=\"2\"");
+            foreach (var (time, _) in Timeline.Ticks(d.RunStart, end, 6))
+            {
+                Line(X(time), Height, X(time), Height + 4, "stroke=\"#555\"");
+                string anchor = X(time) < 40 ? "start" : X(time) > GraphWidth - 40 ? "end" : "middle";
+                s.Append(c, $"<text x=\"{F(X(time))}\" y=\"{Height + 14}\" font-size=\"10\" text-anchor=\"{anchor}\" fill=\"#555\">{time.ToLocalTime().ToString("MM-dd HH:mm", c)}</text>");
+            }
+
+            return s.Append("</svg>").ToString();
+        }
 
         // Oldest on the left. A lost ping breaks the line and leaves a red tick; a lone success is a dot.
         private static string Svg(IReadOnlyList<long> history, long top, CultureInfo c, string alt)
