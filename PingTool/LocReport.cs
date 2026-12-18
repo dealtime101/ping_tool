@@ -184,8 +184,8 @@ namespace PingTool
             ["wf.hidden"] = ("(hidden name)", "(nom masqué)"),
 
             // ---- what the sender hid
-            ["mk.note"] = ("Hidden by the sender: {0}. The same pseudonym (target-1, public-ip-2, local-ip-1, network-card-1) stands for the same target, address or card everywhere in this report, so incidents and routes stay linked.",
-                "Masqué par l'expéditeur : {0}. Le même pseudonyme (target-1, public-ip-2, local-ip-1, network-card-1) désigne la même cible, adresse ou carte partout dans ce rapport : les incidents et les routes restent liés."),
+            ["mk.note"] = ("Hidden by the sender: {0}. The same pseudonym (target-1, public-ip-2, local-ip-1, network-card-1) stands for the same target, address or card everywhere in this report, so incidents and routes stay linked. A shared-ip is in the provider's shared space (100.64.0.0/10, carrier-grade NAT).",
+                "Masqué par l'expéditeur : {0}. Le même pseudonyme (target-1, public-ip-2, local-ip-1, network-card-1) désigne la même cible, adresse ou carte partout dans ce rapport : les incidents et les routes restent liés. Une shared-ip est dans l'espace partagé de l'opérateur (100.64.0.0/10, NAT de l'opérateur)."),
             ["mk.targets"] = ("target names and addresses", "les noms et adresses des cibles"),
             ["mk.ips"] = ("IP addresses", "les adresses IP"),
             ["mk.cards"] = ("names of the network cards, Wi-Fi networks and access points", "les noms des cartes réseau, des réseaux Wi-Fi et des points d'accès"),

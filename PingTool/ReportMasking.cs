@@ -135,7 +135,7 @@ namespace PingTool
             private readonly Dictionary<string, string> serviceNames = new(StringComparer.OrdinalIgnoreCase);
             private readonly Dictionary<string, string> ssidNames = new(StringComparer.Ordinal);
             private readonly Dictionary<string, string> accessPoints = new(StringComparer.Ordinal);
-            private int localIps, publicIps, targetCount;
+            private int localIps, sharedIps, publicIps, targetCount;
             private Regex? targets;
 
             public Scrubber(ReportData d, ReportMasking masking, List<string> key)
@@ -232,9 +232,16 @@ namespace PingTool
                 if (ipNames.TryGetValue(id, out var known)) return known;
                 string name = IsLocal(ip)
                     ? "local-ip-" + (++localIps).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    : IsShared(ip)
+                    ? "shared-ip-" + (++sharedIps).ToString(System.Globalization.CultureInfo.InvariantCulture)
                     : "public-ip-" + (++publicIps).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 return ipNames[id] = name;
             }
+
+            // 100.64.0.0/10, the shared space of a provider (CGNAT) or of a mesh VPN: neither the home network nor the Internet, and a hop there
+            // tells the reader (often that provider) that the line is behind its NAT.
+            private static bool IsShared(IPAddress ip) =>
+                ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && ip.GetAddressBytes() is [100, var b1, _, _] && (b1 & 0xC0) == 64;
 
             // Private, loopback and link-local addresses stay told apart from public ones: that a hop is inside the home or the company
             // network is something the reader needs to know, and does not identify it.

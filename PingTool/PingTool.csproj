@@ -603,8 +603,9 @@
          1.21.525 = networking: the #family= entries connect straight to the site, not through the proxy of the system (PIN599.39); 100.64.0.0/10 (CGNAT, Tailscale) is not the Internet for the diagnosis (PIN599.75);
          1.21.526 = observability: the error of the log stays on record while a write is tried again (PIN599.41); only what was typed is caught by a run without a window, a bug goes to the crash log (PIN599.68); the final repeat note of the crash log says when the error came last (PIN599.88); a webhook address that Windows could not encrypt is logged and said once (PIN599.153);
          1.21.527 = performance: the CSV export (PIN599.34) and the comparison of two periods (PIN599.103) are written and built on another thread, the window answers meanwhile;
-         1.21.528 = privacy: a target no longer listed gets a pseudonym of its own when the targets are hidden (PIN599.19); an IPv6 address followed by a colon is hidden (PIN599.84); access_token, client_secret, JSON and quoted values are taken out of the crash log (PIN599.20), and so is a token alone before "@" in an address (PIN599.86); a preview whose write fails is still removed (PIN599.123) -->
-    <Version>1.21.528</Version>
+         1.21.528 = privacy: a target no longer listed gets a pseudonym of its own when the targets are hidden (PIN599.19); an IPv6 address followed by a colon is hidden (PIN599.84); access_token, client_secret, JSON and quoted values are taken out of the crash log (PIN599.20), and so is a token alone before "@" in an address (PIN599.86); a preview whose write fails is still removed (PIN599.123);
+         1.21.529 = realism: an address of 100.64.0.0/10 (carrier-grade NAT) is masked as shared-ip-N, not as a public address (PIN599.85) -->
+    <Version>1.21.529</Version>
   </PropertyGroup>
 
   <ItemGroup>
