@@ -611,8 +611,9 @@
          1.21.533 = robustness: #server= takes an address only as it is written (PIN599.55); a half of a surrogate pair before a selector no longer throws (PIN599.63); a card that cannot be read makes the networks unknown (PIN599.76); an existing report must be writable before a run (PIN599.77); a lone surrogate in a profile file is refused, not thrown (PIN599.90); a note's target is cleaned like its text (PIN599.95); a log across the clocks going back can be compared (PIN599.110); the schedule checks its folder (PIN599.120); a badge that cannot be drawn leaves the plain icon (PIN599.142);
          1.21.534 = security: schtasks.exe is started by its full path, so that one standing next to PingTool.exe is never run (PIN599.127);
          1.21.535 = state management: while the log viewer reads the other log of a comparison, only its Close button can be used (PIN599.102);
-         1.21.536 = storage: the daily logs go to the local profile by default, not to the roaming one, and the ones already there are moved (PIN599.44) -->
-    <Version>1.21.536</Version>
+         1.21.536 = storage: the daily logs go to the local profile by default, not to the roaming one, and the ones already there are moved (PIN599.44);
+         1.21.537 = timeouts: a dns:// question to a named resolver is sent again when no answer comes (PIN599.126) -->
+    <Version>1.21.537</Version>
   </PropertyGroup>
 
   <ItemGroup>

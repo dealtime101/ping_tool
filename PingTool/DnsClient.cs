@@ -23,6 +23,11 @@ namespace PingTool
 
         internal static int Port = 53;   // only a test changes it
 
+        // With no answer, the same question is sent again, as the system's own resolver does: one datagram lost is not a resolver that is
+        // silent. The loss still shows: the time of the probe counts from the first question. The token (the timeout) stays the limit.
+        private const int MaxResends = 2;
+        private static readonly TimeSpan ResendAfter = TimeSpan.FromMilliseconds(500);
+
         public static async Task<Reply> QueryAsync(string name, string type, IPAddress server, CancellationToken token)
         {
             byte[] id = new byte[2];
@@ -35,9 +40,22 @@ namespace PingTool
             await socket.SendAsync(query, token);
 
             var buffer = new byte[1232];
+            int resends = MaxResends;
             while (true)
             {
-                int n = await socket.ReceiveAsync(buffer, token);
+                int n;
+                using (var wait = CancellationTokenSource.CreateLinkedTokenSource(token))
+                {
+                    if (resends > 0) wait.CancelAfter(ResendAfter);
+                    try { n = await socket.ReceiveAsync(buffer, wait.Token); }
+                    catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                    {
+                        resends--;
+                        await socket.SendAsync(query, token);
+                        continue;
+                    }
+                }
+
                 if (n < 12 || buffer[0] != id[0] || buffer[1] != id[1]) continue;   // a stray datagram with another id is ignored
                 // TC: the reply did not fit in a datagram, and a server may cut it to no record at all. Asked again over TCP, which takes it
                 // whole: a list cut short would pass for what the server answered, and the resolvers would be compared on it.
