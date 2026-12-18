@@ -61,6 +61,9 @@ namespace PingTool
                 Directory.CreateDirectory(folder);
                 string trial = Path.Combine(folder, ".pingtool-" + Guid.NewGuid().ToString("N") + ".tmp");
                 using (new FileStream(trial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+                // A report that is there already (the same name each night, without {date}) must be replaceable too: read-only, kept open by
+                // another program or closed to this user, it would fail at the first checkpoint. Opened for writing, not emptied.
+                if (File.Exists(path)) using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None)) { }
                 return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)

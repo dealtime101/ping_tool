@@ -103,10 +103,13 @@ namespace PingTool
         {
             DateTime Clamp(DateTimeOffset t) => t.ToLocalTime().DateTime is var d && d < DateTimePicker.MinimumDateTime ? DateTimePicker.MinimumDateTime
                 : d > DateTimePicker.MaximumDateTime ? DateTimePicker.MaximumDateTime : d;
+            // On the clock: a short log across the night the clocks go back (02:50 summer time to 02:10 winter time) ends BEFORE it starts,
+            // and a picker whose MaxDate is before its MinDate throws. The two limits in order, the value between them.
+            DateTime a = Clamp(start), b = Clamp(end), min = a < b ? a : b, max = a < b ? b : a, v = Clamp(value);
             return new DateTimePicker
             {
                 Format = DateTimePickerFormat.Custom, CustomFormat = Format, Location = new Point(x, y), Size = new Size(170, 23), AccessibleName = accessibleName,
-                MinDate = Clamp(start), MaxDate = Clamp(end), Value = Clamp(value),
+                MinDate = min, MaxDate = max, Value = v < min ? min : v > max ? max : v,
             };
         }
 

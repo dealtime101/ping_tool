@@ -1,6 +1,7 @@
 """Draws PingTool/PingTool.ico: a dark rounded square with a green ping pulse (a flat line, one spike) and a dot.
 Run:  python3 tools/make-icon.py   (needs Pillow), from any folder: the file is written next to the project, not to the folder you are in.
 The .ico is committed; this script is how it was made."""
+from io import BytesIO
 from pathlib import Path
 
 import PIL
@@ -54,18 +55,22 @@ def main() -> None:
     for n, frame in zip(SIZES, frames):
         if not dot_is_apart(frame, n):
             raise SystemExit(f"In the {n}px icon the dot touches the end of the line: the pulse would read as one blot at that size.")
-    frames[-1].save(out, format="ICO", sizes=[(n, n) for n in SIZES], append_images=frames[:-1])
+    # Made in memory and checked there: the committed icon is replaced only by one that passed, never left as a bad one to be put back by hand.
+    data = BytesIO()
+    frames[-1].save(data, format="ICO", sizes=[(n, n) for n in SIZES], append_images=frames[:-1])
 
     # Every size is drawn on its own (a thicker line on the small ones), and only a Pillow that takes append_images for ICO keeps them: an
     # older one reduces the biggest image to the other sizes instead, and the small icons come out thin with no sign of it. The file is read
     # back and each size compared with the picture drawn for it, so that the fault shows here and not in a notification area.
-    written = Image.open(out)
+    data.seek(0)
+    written = Image.open(data)
     for n, frame in zip(SIZES, frames):
         stored = written.ico.getimage((n, n)).convert("RGBA")
         # The bytes, so that the colours count: getbbox() on an RGBA difference looks at the transparency alone, and a thin line is as opaque.
         if stored.tobytes() != frame.convert("RGBA").tobytes():
-            raise SystemExit(f"The {n}px icon in {out} is not the one drawn for that size: this Pillow ({PIL.__version__}) does not keep "
-                             "append_images for ICO and reduced the big image instead. Update Pillow and run again.")
+            raise SystemExit(f"The {n}px icon is not the one drawn for that size: this Pillow ({PIL.__version__}) does not keep "
+                             f"append_images for ICO and reduced the big image instead; {out} was left as it was. Update Pillow and run again.")
+    out.write_bytes(data.getvalue())
     print("wrote", out, SIZES, "- each size checked against the picture drawn for it")
 
 

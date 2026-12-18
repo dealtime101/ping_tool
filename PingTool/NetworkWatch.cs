@@ -36,7 +36,8 @@ namespace PingTool
                 string text = Fold(r.X);
                 if (text.Length == 0) return null;
                 if (text.Length > MaxNoteLength + MaxTargetLength + 2) text = TextCut.Units(text, MaxNoteLength + MaxTargetLength + 2);
-                string? target = r.S is { Length: > 0 } s ? (s.Length > MaxTargetLength ? TextCut.Units(s, MaxTargetLength) : s) : null;
+                // The target is cleaned like the text: spaces only (or control characters only) is no target, so the note is for all of them.
+                string? target = Fold(r.S) is { Length: > 0 } s ? (s.Length > MaxTargetLength ? TextCut.Units(s, MaxTargetLength) : s) : null;
                 return new NetworkEvent(time, text, Note: true, Target: target);
             }
             catch (System.Text.Json.JsonException)

@@ -607,8 +607,9 @@
          1.21.529 = realism: an address of 100.64.0.0/10 (carrier-grade NAT) is masked as shared-ip-N, not as a public address (PIN599.85);
          1.21.530 = recovery: a log whose last line was cut by a crash is read without that line, instead of being refused (PIN599.82);
          1.21.531 = reliability: at closing each log is written on its own, a blocked old folder no longer eats the time of the current log (PIN599.11); an alert whose delivery failed for a reason that may pass is kept first in line and tried again for up to an hour (PIN599.15); a DNS reply cut short is asked again over TCP (PIN599.125); a scheduled measurement runs on battery and is not stopped after 72 h (PIN599.26); a target is a witness of an outage only if it was measured at that moment, not in the same hour (PIN599.137);
-         1.21.532 = resource lifecycle: when Windows asks before ending the session, only the settings and the log are saved, the monitoring stops once the close is sure (PIN599.33); the temporary files a crash left beside a file are removed at its next write (PIN599.152) -->
-    <Version>1.21.532</Version>
+         1.21.532 = resource lifecycle: when Windows asks before ending the session, only the settings and the log are saved, the monitoring stops once the close is sure (PIN599.33); the temporary files a crash left beside a file are removed at its next write (PIN599.152);
+         1.21.533 = robustness: #server= takes an address only as it is written (PIN599.55); a half of a surrogate pair before a selector no longer throws (PIN599.63); a card that cannot be read makes the networks unknown (PIN599.76); an existing report must be writable before a run (PIN599.77); a lone surrogate in a profile file is refused, not thrown (PIN599.90); a note's target is cleaned like its text (PIN599.95); a log across the clocks going back can be compared (PIN599.110); the schedule checks its folder (PIN599.120); a badge that cannot be drawn leaves the plain icon (PIN599.142) -->
+    <Version>1.21.533</Version>
   </PropertyGroup>
 
   <ItemGroup>

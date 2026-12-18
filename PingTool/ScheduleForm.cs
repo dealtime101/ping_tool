@@ -101,13 +101,20 @@ namespace PingTool
         private async Task Create(Button create)
         {
             string dir = folder.Text.Trim();
-            if (dir.Length == 0 || dir.Any(char.IsControl) || !Path.IsPathFullyQualified(dir))
+            // The characters Windows refuses in a name (the ":" of the drive aside), then the folder itself, the way the run will check it at
+            // its start (made if missing, a file written in it): an error found now, not after a night of measures with no report.
+            if (dir.Length == 0 || dir.Any(char.IsControl) || dir.IndexOfAny(new[] { '"', '<', '>', '|', '?', '*' }) >= 0 || dir.LastIndexOf(':') > 1 || !Path.IsPathFullyQualified(dir))
             {
                 MessageBox.Show(this, Loc.T("ui.sc.folder.bad"), "PingTool");
                 return;
             }
 
             string report = Path.Combine(dir, "pingtool-{date}.html");
+            if (!HeadlessRunner.TryPrepareReportPath(report, DateTimeOffset.Now, out _, out string unusable))
+            {
+                MessageBox.Show(this, unusable, "PingTool");
+                return;
+            }
             var duration = TimeSpan.FromHours((double)hours.Value);
             string command = ScheduledMeasure.BuildCommand(Application.ExecutablePath, duration, report,
                 profile.SelectedIndex > 0 ? (string)profile.SelectedItem! : null, send.Checked);

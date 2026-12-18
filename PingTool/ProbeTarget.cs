@@ -366,6 +366,16 @@ namespace PingTool
         // #server=ip[,ip...] (up to 4 resolvers, IP addresses: a name would need a lookup itself), #type=A|AAAA|CNAME|MX|NS|TXT,
         // #same (the resolvers must give the same answer: a difference is a failure, not just a notice) and #change (a notice when the
         // answer is not the one of the previous probe). Each once; without #server the DNS servers of the active network card are asked.
+        // An address as it is written, not as IPAddress.TryParse can make one of it: "8.8.8" would be 8.8.0.8 and "[::1]:5353" would lose its
+        // port, and another resolver would be asked than the one meant. IPv4 = four numbers of 1 to 3 digits; IPv6 = no brackets (no port).
+        private static bool IsWrittenAddress(string s, out IPAddress ip)
+        {
+            if (!IPAddress.TryParse(s, out ip!)) return false;
+            if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                return s.Split('.') is { Length: 4 } parts && parts.All(p => p.Length is >= 1 and <= 3 && p.All(char.IsAsciiDigit));
+            return !s.Contains('[') && !s.Contains(']');
+        }
+
         private static bool TryDnsOptions(string text, out DnsExpect? options, out string error)
         {
             options = null;
@@ -397,7 +407,7 @@ namespace PingTool
                 {
                     foreach (string s in value.Split(','))
                     {
-                        if (!IPAddress.TryParse(s.Trim(), out var ip) || servers.Count == DnsExpect.MaxServers)
+                        if (!IsWrittenAddress(s.Trim(), out var ip) || servers.Count == DnsExpect.MaxServers)
                         {
                             error = Loc.T("pt.dns.server", DnsExpect.MaxServers);
                             return false;

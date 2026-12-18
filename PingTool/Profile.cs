@@ -123,7 +123,8 @@ namespace PingTool
         private static bool IsKeptSelector(string text, int index, Rune rune)
         {
             if (index == 0) return false;
-            var before = char.IsLowSurrogate(text[index - 1]) && index > 1 ? Rune.GetRuneAt(text, index - 2) : Rune.GetRuneAt(text, index - 1);
+            // A half of a surrogate pair alone before it is no character: nothing is drawn with the selector (GetRuneAt would throw on it).
+            if (Rune.DecodeLastFromUtf16(text.AsSpan(0, index), out var before, out _) != System.Buffers.OperationStatus.Done) return false;
             int v = rune.Value, b = before.Value;
             if (v is 0xFE0E or 0xFE0F)
             {

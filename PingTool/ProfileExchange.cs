@@ -195,6 +195,13 @@ namespace PingTool
                     : Loc.T("px.json");
                 return false;
             }
+            catch (InvalidOperationException)
+            {
+                // A string that parses but cannot be a .NET string ("\ud800", half of a pair alone) throws at GetString or at the name of a
+                // key: the file is refused like one that is not JSON, not thrown at the caller.
+                error = Loc.T("px.json");
+                return false;
+            }
 
             int targetsDropped = 0;
             var usable = new List<Profile?>();

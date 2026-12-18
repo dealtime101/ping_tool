@@ -56,14 +56,20 @@ namespace PingTool
         // the others are still read. The whole list used to stop at the first one, and what was missing was kept for a minute (Lifetime).
         internal static IReadOnlyList<(IPAddress Address, int Prefix)> ReadFrom(IEnumerable<Func<IReadOnlyList<(IPAddress, int)>>> cards)
         {
-            var found = new List<(IPAddress, int)>();
+            var found = new CardNetworks();
             foreach (var card in cards)
             {
                 try { found.AddRange(card()); }
-                catch (Exception ex) when (IsCardFault(ex)) { }   // this card tells nothing; the next one may
+                catch (Exception ex) when (IsCardFault(ex)) { found.Incomplete = true; }   // this card tells nothing; the next one may
             }
 
             return found;
+        }
+
+        // The networks read, and whether a card could not be read: its network is then unknown, and "in none of these" proves nothing.
+        private sealed class CardNetworks : List<(IPAddress, int)>
+        {
+            public bool Incomplete;
         }
 
         // The shortest prefix that still names a local network, by family. IPv4: 8 bits (10.0.0.0/8 is the widest private range). IPv6: 48,
@@ -113,8 +119,9 @@ namespace PingTool
             return false;
         }
 
-        // True when the cards were read and have networks: "not in any of them" then says that the address is not on the link.
-        public static bool IsKnown() => Current().Count > 0;
+        // True when every card was read and they have networks: "not in any of them" then says that the address is not on the link. A card
+        // that could not be read may hold the network of a private device: the ranges alone decide then.
+        public static bool IsKnown() => Current() is { Count: > 0 } read && read is not CardNetworks { Incomplete: true };
 
         // Listing the cards can take a while (a card being removed, a driver that is slow to answer), so it is done OUTSIDE the lock: the lock
         // guards the two fields only. Held through the read, it kept every other asker waiting for it, and the thread of the system that

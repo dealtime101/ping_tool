@@ -38,7 +38,22 @@ namespace PingTool
         {
             var plain = Load(size);
             if (worst is not { } state) return plain;
-            using (plain)
+            // The badge is a help, not the icon: when it cannot be drawn (GDI+ out of handles, for one) the plain icon is shown, as Load does.
+            try
+            {
+                var badged = Badged(plain, state, size);
+                plain.Dispose();
+                return badged;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+            {
+                Report(ex);
+                return plain;
+            }
+        }
+
+        private static Icon Badged(Icon plain, HostState state, Size size)
+        {
             using (var picture = new Bitmap(size.Width, size.Height))
             {
                 using (var g = Graphics.FromImage(picture))
