@@ -74,7 +74,7 @@ namespace PingTool
             string host = url.Host.ToLowerInvariant();
             if (host == "hooks.slack.com") return WebhookFormat.Slack;
             if ((host == "discord.com" || host.EndsWith(".discord.com", StringComparison.Ordinal) || host == "discordapp.com")
-                && url.AbsolutePath.StartsWith("/api/webhooks/", StringComparison.Ordinal)) return WebhookFormat.Discord;
+                && System.Text.RegularExpressions.Regex.IsMatch(url.AbsolutePath, @"^/api/(v[0-9]+/)?webhooks/")) return WebhookFormat.Discord;   // also /api/v10/webhooks/
             if (host == "ntfy.sh" || host.StartsWith("ntfy.", StringComparison.Ordinal)) return WebhookFormat.Ntfy;
             // The address of a Teams workflow ("When a Teams webhook request is received"): Power Automate's logic apps host, or the
             // Power Platform one that newer addresses use.
