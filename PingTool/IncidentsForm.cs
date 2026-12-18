@@ -85,8 +85,7 @@ namespace PingTool
             void SortBy(int column)
             {
                 (sortColumn, ascending) = IncidentOrder.Click(sortColumn, ascending, column);
-                list.ListViewItemSorter = new ItemSorter(sortColumn, ascending, now);
-                list.Sort();
+                list.ListViewItemSorter = new ItemSorter(sortColumn, ascending, now);   // the setter sorts: no Sort() after it (that was a second sort)
                 // The selected incident (its route is shown below) keeps its place in the list's view: a sort can send its row out of sight, and
                 // a person at the keyboard or with a screen reader would no longer see which incident the detail is about.
                 if (list.SelectedItems.Count > 0)
