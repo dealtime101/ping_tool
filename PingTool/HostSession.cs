@@ -119,7 +119,11 @@ namespace PingTool
             baselineFailures = 0;
             pendingCapture = null;
             Route = null;
+            LargestPacket = null;
         }
+
+        // The last test of the largest packet that reaches this host, made by hand during this run or after it (see PacketSizeTest): for the report.
+        public PacketSizeResult? LargestPacket { get; set; }
 
         // The route followed hop by hop during this run, when the option of the target is on (see RouteWatch); kept after Stop, for the report.
         public RouteWatch? Route { get; private set; }

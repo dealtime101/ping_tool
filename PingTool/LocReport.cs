@@ -151,7 +151,18 @@ namespace PingTool
             ["pa.differs"] = ("Hop {0} ({1}) {2} when healthy and {3} now.", "Le saut {0} ({1}) {2} quand tout allait bien et {3} maintenant."),
 
             // ---- the route followed hop by hop (RouteWatch)
-            ["rw.title"] = ("Each router on the way", "Chaque routeur du chemin"),
+            // The largest packet that passes (see PacketSizeTest).
+            ["ps.title"] = ("Largest packet that passes", "Plus grand paquet qui passe"),
+            ["ps.when"] = ("(tested {0})", "(testé le {0})"),
+            ["ps.card"] = ("the network card of this PC", "la carte réseau de ce PC"),
+            ["ps.noanswer"] = ("{0} does not answer ping, not even a small one: its largest packet cannot be tested.", "{0} ne répond pas au ping, même petit : le plus grand paquet ne peut pas être testé."),
+            ["ps.full"] = ("{0} gets packets of {1} bytes, the largest that {2} allows: the size of the packets is not what blocks.", "{0} reçoit des paquets de {1} octets, le plus grand que permet {2} : la taille des paquets n'est pas ce qui bloque."),
+            ["ps.toobig"] = ("{0} gets packets of {1} bytes at most; larger ones are refused as too big, while {2} allows {3}. That is usual on a VPN or a PPPoE line, and harmless when programs are told of it. If pages hang or the VPN connects but does not work, try an MTU of {1} on the card or in the VPN.",
+                "{0} reçoit des paquets de {1} octets au plus ; les plus grands sont refusés comme trop grands, alors que {2} permet {3}. C'est courant sur un VPN ou une ligne PPPoE, et sans effet quand les programmes en sont avertis. Si des pages restent bloquées ou si le VPN se connecte sans fonctionner, essayer un MTU de {1} sur la carte ou dans le VPN."),
+            ["ps.silent"] = ("{0} answers packets of {1} bytes at most; larger ones disappear and nothing says why, while {2} allows {3}. Either the way swallows them, which makes pages hang and VPNs unusable although every ping is green, or {0} ignores large pings: the same test on another target tells which. If it is the way, try an MTU of {1} on the card or in the VPN.",
+                "{0} répond à des paquets de {1} octets au plus ; les plus grands disparaissent sans que rien ne le dise, alors que {2} permet {3}. Soit le chemin les avale, ce qui bloque des pages et rend un VPN inutilisable alors que tous les pings sont verts, soit {0} ignore les gros pings : le même test sur une autre cible le dira. Si c'est le chemin, essayer un MTU de {1} sur la carte ou dans le VPN."),
+            ["ps.unstable"] = ("Too many pings to {0} are lost to conclude: the same size passed, then did not.", "Trop de pings vers {0} se perdent pour conclure : une même taille est passée, puis non."),
+            ["rw.title"] =("Each router on the way", "Chaque routeur du chemin"),
             ["rw.head"] = ("Followed since {0}, one probe per router every 10 seconds", "Suivi depuis {0}, une sonde par routeur toutes les 10 secondes"),
             ["rw.hop"] = ("Hop", "Saut"),
             ["rw.median"] = ("Median (ms)", "Médiane (ms)"),

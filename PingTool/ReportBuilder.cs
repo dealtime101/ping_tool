@@ -19,7 +19,9 @@ namespace PingTool
         // Each router on the way, when the target was followed hop by hop (see RouteWatch).
         RouteFigures? Route = null,
         // The first and the last ping measured (null = not recorded): whether it can witness a moment (see FaultSides).
-        DateTimeOffset? FirstPing = null, DateTimeOffset? LastPing = null);
+        DateTimeOffset? FirstPing = null, DateTimeOffset? LastPing = null,
+        // The largest packet that reaches it, when that was tested (see PacketSizeTest).
+        PacketSizeResult? Packet = null);
 
     // The probe settings a run was STARTED with: the boxes can be changed after Stop, and a report must describe the measures it holds.
     internal sealed record RunSettings(int IntervalMs, int TimeoutMs, int PacketSize, int DegradedLatencyMs, int DegradedLossPercent, int DownAfter, double DegradedMos = 0);
@@ -253,6 +255,14 @@ namespace PingTool
                 }
 
                 h.AppendLine(c, $"<p><small>{L("rw.note")}</small></p>");
+            }
+
+            var packets = d.Hosts.Where(x => x.Packet is not null).ToList();
+            if (packets.Count > 0)
+            {
+                h.AppendLine(c, $"<h2>{L("ps.title")}</h2>");
+                // The card has no name here: "Office VPN" would say more than the report needs.
+                foreach (var x in packets) h.AppendLine(c, $"<p>{E(x.Packet!.Describe(x.Label ?? x.Address, Loc.T("ps.card")))} <small>{L("ps.when", T(x.Packet.Time))}</small></p>");
             }
 
             h.AppendLine(c, $"<h2>{L("rp.incidents")}</h2>");

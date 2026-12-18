@@ -618,8 +618,9 @@
          1.21.540 = feature: a short text for the support of a provider, to correct and copy, from the box that precedes a report (PIN599.4);
          1.21.541 = feature: the Wi-Fi signal as a band under the session timeline, on the same time scale, and in the report (PIN599.5);
          1.21.542 = feature: the logs of two PCs over the same period are compared, incident by incident: common, or one PC only (PIN599.6);
-         1.21.543 = feature: a "slow above" suggested for a target from its own pings, with the alerts it would have given (PIN599.7) -->
-    <Version>1.21.543</Version>
+         1.21.543 = feature: a "slow above" suggested for a target from its own pings, with the alerts it would have given (PIN599.7);
+         1.21.544 = feature: the largest packet that reaches a target, on demand, compared with the MTU of the card and told in the report (PIN599.8) -->
+    <Version>1.21.544</Version>
   </PropertyGroup>
 
   <ItemGroup>

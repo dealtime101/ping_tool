@@ -182,6 +182,7 @@ namespace PingTool
             // Right-click (or the menu key) on a host: where does the path to it stop?
             var hostMenu = new ContextMenuStrip();
             hostMenu.Items.Add(Loc.T("ui.menu.trace")).Click += (_, _) => TraceSelected();
+            hostMenu.Items.Add(Loc.T("ui.menu.packet")).Click += (_, _) => TestPacketSize();
             hostMenu.Items.Add(Loc.T("ui.menu.options")).Click += (_, _) => EditSelectedTarget();
             var markItem = hostMenu.Items.Add(Loc.T("ui.menu.mark"));
             markItem.Click += (_, _) => MarkEvent();
@@ -1370,7 +1371,7 @@ namespace PingTool
                 run.DegradedLatencyMs, run.DegradedLossPercent,
                 sessions.Select(s => new HostReport(s.Address, s.IpText, s.Monitor.State, s.Stats.Sent, s.Stats.Lost,
                     s.Stats.LossPercent, s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
-                    s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures(), s.Stats.First, s.Stats.LastAt)).ToList(),
+                    s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures(), s.Stats.First, s.Stats.LastAt, s.LargestPacket)).ToList(),
                 Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
                 incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples);
 
@@ -1548,6 +1549,20 @@ namespace PingTool
 
             using var dialog = new TraceForm(selected, ip);
             dialog.ShowDialog(this);
+        }
+
+        private void TestPacketSize()
+        {
+            if (selected is not { } session) return;
+            if (session.Ip is not { } ip)
+            {
+                MessageBox.Show(Loc.T("ui.msg.noaddress", session.Address), "PingTool");
+                return;
+            }
+
+            using var dialog = new PacketSizeForm(session, ip);
+            dialog.ShowDialog(this);
+            session.LargestPacket = dialog.Result ?? session.LargestPacket;   // a test that was closed early does not take the last one away
         }
 
         // The whole session of a host, not just the last 180 pings of the live graph.
