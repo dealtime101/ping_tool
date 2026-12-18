@@ -15,6 +15,7 @@ namespace PingTool
             string full = RealPath(path);
             string temp = full + "." + Guid.NewGuid().ToString("N") + ".tmp";
             bool existed = File.Exists(full);
+            if (existed) RemoveLeftovers(full);
             try
             {
                 using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -33,6 +34,29 @@ namespace PingTool
                     try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 throw;
             }
+        }
+
+        // How old a temporary file of this target must be to be taken for one a crash left: a write in progress (another window) is younger.
+        internal static readonly TimeSpan LeftoverAge = TimeSpan.FromMinutes(10);
+
+        // The temporary files of this target that a process killed or a PC cut before the rename left behind (each write has its own name,
+        // so no later write would meet them): removed, as far as possible. Only when the target is there: without it, such a file may be the
+        // only copy left by a replacement that failed half way (see the catch above).
+        private static void RemoveLeftovers(string full)
+        {
+            try
+            {
+                string name = Path.GetFileName(full);
+                foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(full)!, name + ".*.tmp"))
+                {
+                    string leaf = Path.GetFileName(file);
+                    if (!leaf.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;   // Windows matches "*.tmp" with ".tmpx" too
+                    string middle = leaf[(name.Length + 1)..^4];
+                    if (middle.Length == 32 && middle.All(Uri.IsHexDigit) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > LeftoverAge)
+                        try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
 
         // UTF-8 without a byte order mark, like the files written before.

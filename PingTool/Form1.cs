@@ -90,6 +90,8 @@ namespace PingTool
             toolTip.SetToolTip(cboProfile, Loc.T("ui.tip.profile"));
             FormClosed += (_, _) =>
             {
+                // The end of the session went ahead: what FormClosing left running stops, and the pings since then are written.
+                if (!closing) { TearDown(); FlushAutoLogAtExit(); }
                 notifyIcon.Dispose();
                 toolTip.Dispose();
             };
@@ -194,18 +196,10 @@ namespace PingTool
             lstHosts.ContextMenuStrip = hostMenu;
             FormClosing += (_, e) =>
             {
-                // Stop the loops BEFORE FormClosed disposes the notification icon and the
-                // tooltip: a ping answering during the close would touch them (and the
-                // controls) after disposal.
-                closing = true;
-                cts?.Cancel();
-                autoLogTimer.Stop();
-                trayIconTimer.Stop();
-                networkTimer.Stop();
-                wifiTimer.Stop();
-                System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
-                System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
-                webhooks?.Dispose();
+                // Windows asks every program before it ends the session, and the end can still be called off (another program refuses, the
+                // person cancels): the window then stays open. At that question only what must not be lost is saved; the monitoring is taken
+                // down once the close is sure (FormClosed). Any other close is sure here.
+                if (e.CloseReason != CloseReason.WindowsShutDown) TearDown();
                 FlushAutoLogAtExit();
                 SaveSettings(tell: e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing), tellFailure: false);
             };
@@ -1086,6 +1080,21 @@ namespace PingTool
         // one balloon says so, the entries wait and go out at the next tick that works (FlushAutoLogInBackground).
         // At exit what is queued must be written NOW, but for at most AutoLog.CloseWait: the window does not stay open on a dead share.
         private void FlushAutoLogAtExit() => AutoLog.FlushWithin(autoLog, retiredLogs, AutoLog.CloseWait);
+
+        // What cannot be undone at closing: the loops stop BEFORE FormClosed disposes the notification icon and the tooltip (a ping
+        // answering during the close would touch them, and the controls, after disposal), the timers and the network events too.
+        private void TearDown()
+        {
+            closing = true;
+            cts?.Cancel();
+            autoLogTimer.Stop();
+            trayIconTimer.Stop();
+            networkTimer.Stop();
+            wifiTimer.Stop();
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+            System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
+            webhooks?.Dispose();
+        }
 
         // The timer's flush: the disk work (a share that went away can hold a write for tens of seconds, once per file) runs off the
         // window's thread, one flush at a time, so the window never freezes on it; the result is read back here.
