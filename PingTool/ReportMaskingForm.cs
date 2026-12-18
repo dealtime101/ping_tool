@@ -71,8 +71,8 @@ namespace PingTool
             string path = Path.Combine(Path.GetTempPath(), "pingtool-preview-" + Guid.NewGuid().ToString("N") + ".html");
             try
             {
+                previews.Add(path);   // before the write: a write that fails half-way (disk full) leaves a file, which the cleanup must know
                 File.WriteAllText(path, ReportBuilder.Build(ReportAnonymizer.Mask(data with { ProviderView = provider.Checked }, Current()).Data), new System.Text.UTF8Encoding(false));
-                previews.Add(path);
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)

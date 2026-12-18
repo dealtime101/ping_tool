@@ -36,10 +36,13 @@ namespace PingTool
 
         internal static void KnowSecrets(IEnumerable<string> secrets) => knownSecrets = knownSecrets.Concat(secrets).Where(s => s.Length >= 8).Distinct(StringComparer.Ordinal).ToArray();
 
-        private static readonly System.Text.RegularExpressions.Regex UserInfo = new(@"(?<=://)[^/\s:@]+:[^/\s@]+@", System.Text.RegularExpressions.RegexOptions.Compiled);
+        // Everything before "@" in the authority: "user:password@", but also a token alone ("https://token@host") and ":password@".
+        private static readonly System.Text.RegularExpressions.Regex UserInfo = new(@"(?<=://)[^/\s?#@]+@", System.Text.RegularExpressions.RegexOptions.Compiled);
         private static readonly System.Text.RegularExpressions.Regex Query = new(@"(?<url>[a-z][a-z0-9+.-]*://[^\s?#""'<>]+)\?[^\s""'<>]*", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         private static readonly System.Text.RegularExpressions.Regex Bearer = new(@"\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        private static readonly System.Text.RegularExpressions.Regex Named = new(@"\b(?<name>token|password|passwd|secret|api[_-]?key|access[_-]?key)(?<sep>\s*[=:]\s*)(?<value>[^\s&;,""']+)", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        // The name may have a prefix ("access_token", "client_secret": "_" is a letter for \b, which found no edge there), and quotes may stand
+        // around the name and the value (JSON "password":"abc", password="abc"); a quoted value is taken whole, spaces included.
+        private static readonly System.Text.RegularExpressions.Regex Named = new(@"(?<![A-Za-z0-9])(?<name>(?:[A-Za-z0-9]+[_-])*(?:token|password|passwd|secret|api[_-]?key|access[_-]?key))(?<sep>[""']?\s*[=:]\s*)(?<value>""[^""]*""|'[^']*'|[^\s&;,""']+)", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         // The file is attached to bug reports. What an exception says can hold a secret that the program does not know it holds: the user and
         // password of an address ("user:password@" before the host), the query of an address (?token=...), an Authorization header, a value after

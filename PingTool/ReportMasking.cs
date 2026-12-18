@@ -135,7 +135,7 @@ namespace PingTool
             private readonly Dictionary<string, string> serviceNames = new(StringComparer.OrdinalIgnoreCase);
             private readonly Dictionary<string, string> ssidNames = new(StringComparer.Ordinal);
             private readonly Dictionary<string, string> accessPoints = new(StringComparer.Ordinal);
-            private int localIps, publicIps;
+            private int localIps, publicIps, targetCount;
             private Regex? targets;
 
             public Scrubber(ReportData d, ReportMasking masking, List<string> key)
@@ -144,10 +144,9 @@ namespace PingTool
                 this.key = key;
                 if (!masking.Targets) return;
 
-                int n = 0;
                 foreach (var x in d.Hosts)
                 {
-                    string name = "target-" + (++n).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    string name = "target-" + (++targetCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
                     targetNames[x.Address] = name;
                     Add(x.Address, name);
                     if (ProbeTarget.TryParse(x.Address, out var probe, out _) && probe is not null) Add(probe.Host, name);
@@ -168,6 +167,11 @@ namespace PingTool
                     key.Add(name + " = " + x.Address + (string.IsNullOrWhiteSpace(x.Label) ? "" : " (" + x.Label.Trim() + ")"));
                 }
 
+                // A target that has incidents but is no longer in the list (removed or renamed since) is a target too: before the texts are read,
+                // so that the free texts that name it are masked as well.
+                foreach (string host in d.Incidents.Select(i => i.Host).Distinct(TargetKey.Comparer))
+                    if (!targetNames.ContainsKey(host)) NewTarget(host);
+
                 // The target address of each route (a name seen from here may resolve to another address than later).
                 foreach (var i in d.Incidents)
                     if (i.Path is { } path && targetNames.TryGetValue(i.Host, out var name)) Add(path.Target.ToString(), name);
@@ -184,9 +188,20 @@ namespace PingTool
                 if (real.Length > 0 && !replacements.ContainsKey(real)) replacements[real] = name;
             }
 
-            // A typed target address: its pseudonym when the targets are hidden, otherwise the text as it would be scrubbed.
+            // A typed target address: its pseudonym when the targets are hidden, otherwise the text as it would be scrubbed. One that was not
+            // known (a measure of an archive for a target that is no longer listed) gets a pseudonym of its own, never its real name.
             public string HostName(string address) =>
-                masking.Targets && targetNames.TryGetValue(address, out var name) ? name : Text(address);
+                !masking.Targets ? Text(address) : targetNames.TryGetValue(address, out var name) ? name : NewTarget(address);
+
+            private string NewTarget(string address)
+            {
+                string name = "target-" + (++targetCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                targetNames[address] = name;
+                Add(address, name);
+                if (ProbeTarget.TryParse(address, out var probe, out _) && probe is not null) Add(probe.Host, name);
+                key.Add(name + " = " + address);
+                return name;
+            }
 
             // Any text of the report.
             public string Text(string text)
@@ -200,12 +215,19 @@ namespace PingTool
             public static string NoIp(string text)
             {
                 string hidden = "(" + Loc.T("mk.hidden") + ")";
-                return Ipv6.Replace(Ipv4.Replace(text, hidden), hidden);
+                return Ipv6.Replace(Ipv4.Replace(text, hidden), m => KeepColon(m.Value, _ => hidden));
             }
 
-            private string IpName(Match m)
+            // "2001:db8::1: timeout": the IPv6 pattern takes the colon of the sentence with the address, and no address ends with a single
+            // colon ("2001:db8::" followed by one is "2001:db8:::"). It is put back after what replaces the address.
+            private static string KeepColon(string value, Func<string, string> replace) =>
+                value.EndsWith(':') && !IPAddress.TryParse(value, out _) ? replace(value[..^1]) + ":" : replace(value);
+
+            private string IpName(Match m) => KeepColon(m.Value, IpNameOf);
+
+            private string IpNameOf(string value)
             {
-                if (!IPAddress.TryParse(m.Value, out var ip)) return m.Value;   // not an address after all (a time, a version)
+                if (!IPAddress.TryParse(value, out var ip)) return value;   // not an address after all (a time, a version)
                 string id = ip.ToString();
                 if (ipNames.TryGetValue(id, out var known)) return known;
                 string name = IsLocal(ip)

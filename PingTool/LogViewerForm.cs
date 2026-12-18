@@ -33,7 +33,8 @@ namespace PingTool
                 replay.Incidents.Summary(replay.To),
                 Loc.T("ui.lv.limits", HostMonitor.DefaultLatencyMs.ToString(c), HostMonitor.DefaultLossPercent.ToString(c), HostMonitor.DefaultDownAfter.ToString(c)),
             });
-            // A read-only box that scrolls, not a label of a fixed height: the sources can be several long paths, and the sentence on the
+            // A read-only box that scrolls, not a label of a fixed height: the sources (a file name, or how many files: never a path, see
+            // Form1.btnOpenLog_Click) can be a long name, and the sentence on the
             // limits comes last, so a label cut the end off with no way to read it. (A TextBox breaks lines on CR LF only.)
             var info = new TextBox
             {
