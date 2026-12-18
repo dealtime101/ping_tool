@@ -26,7 +26,7 @@ namespace PingTool
                 else
                 {
                     ApplicationConfiguration.Initialize();   // before the first window, this box included: sharp on a scaled screen, with today's buttons
-                    MessageBox.Show(message, help ? "PingTool - help" : "PingTool - invalid command line", MessageBoxButtons.OK,
+                    MessageBox.Show(message, Loc.T(help ? "pg.help.title" : "pg.args.title"), MessageBoxButtons.OK,
                         help ? MessageBoxIcon.Information : MessageBoxIcon.Error);
                 }
 
@@ -87,18 +87,29 @@ namespace PingTool
             catch (Exception) { }
 
             string what = CrashLog.Summary(exception);
-            string where = saved ? "Details: " + CrashLog.DefaultPath : "The details could not be saved.";
+            string where = Where(saved);
             try
             {
-                if (guiStarted) MessageBox.Show("PingTool hit an unexpected error and must close.\r\n\r\n" + what + "\r\n\r\n" + where, "PingTool - unexpected error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                else Console.Error.WriteLine("Unexpected error: " + what + ". " + where);
+                if (guiStarted) MessageBox.Show(Say("pg.fatal", "PingTool hit an unexpected error and must close.") + "\r\n\r\n" + what + "\r\n\r\n" + where, Say("pg.error.title", "PingTool - unexpected error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                else Console.Error.WriteLine(Say("pg.error.line", "Unexpected error: ", what) + ". " + where);
             }
             catch (Exception)
             {
                 // The box could not be shown (no desktop to show it on, a thread that cannot pump messages): the line goes to the error output.
-                try { Console.Error.WriteLine("Unexpected error: " + what + ". " + where); } catch (Exception) { }
+                try { Console.Error.WriteLine(Say("pg.error.line", "Unexpected error: ", what) + ". " + where); } catch (Exception) { }
             }
         }
+
+        // The texts of the two handlers below, which must not throw: the English text when the table of texts itself cannot be read.
+        // `english` is the text without its argument; a text with one ({0}) gets it at its end.
+        private static string Say(string key, string english, string? arg = null)
+        {
+            try { return arg is null ? Loc.T(key) : Loc.T(key, arg); }
+            catch (Exception) { return english + arg; }
+        }
+
+        private static string Where(bool saved) =>
+            saved ? Say("pg.details", "Details: ", CrashLog.DefaultPath) : Say("pg.nodetails", "The details could not be saved.");
 
         // Every error is written to the log; the box is shown once per run (a loop failing every second must not bury the window in boxes).
         private static void OnWindowThreadError(Exception exception)
@@ -111,17 +122,17 @@ namespace PingTool
             catch (Exception) { }
 
             if (Interlocked.Exchange(ref windowErrorShown, 1) != 0) return;
-            string what = "an error that could not be described";
+            string what = Say("pg.undescribed", "an error that could not be described");
             try { what = CrashLog.Summary(exception); }
             catch (Exception) { }
 
-            string message = "PingTool hit an unexpected error and carries on; the monitoring may be incomplete. Later errors of this kind are only logged.\r\n\r\n"
-                + what + "\r\n\r\n" + (saved ? "Details: " + CrashLog.DefaultPath : "The details could not be saved.");
-            try { MessageBox.Show(message, "PingTool - unexpected error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            string message = Say("pg.carryon", "PingTool hit an unexpected error and carries on; the monitoring may be incomplete. Later errors of this kind are only logged.")
+                + "\r\n\r\n" + what + "\r\n\r\n" + Where(saved);
+            try { MessageBox.Show(message, Say("pg.error.title", "PingTool - unexpected error"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
             catch (Exception)
             {
                 // The box could not be shown (no desktop to show it on): the line goes to the error output, where a console would read it.
-                try { Console.Error.WriteLine("Unexpected error: " + what); } catch (Exception) { }
+                try { Console.Error.WriteLine(Say("pg.error.line", "Unexpected error: ", what)); } catch (Exception) { }
             }
         }
 
@@ -144,7 +155,7 @@ namespace PingTool
                     profile = ProfileBook.Find(settings.Profiles, wanted);
                     if (profile is null)
                     {
-                        Console.Error.WriteLine($"No saved profile is named \"{wanted}\" in {Settings.DefaultPath}.");
+                        Console.Error.WriteLine(Loc.T("hl.err.profile", wanted, Settings.DefaultPath));
                         return HeadlessRunner.ErrorCode;
                     }
 
@@ -165,9 +176,9 @@ namespace PingTool
 
                 using var webhooks = settings.Webhooks.Count == 0 ? null
                     : new WebhookSender(settings.Webhooks.Select(w => WebhookPayload.TryParseUrl(w, out var url) ? url : null).OfType<Uri>(), AppVersion.Number);
-                if (webhooks is not null) webhooks.Failed += (label, reason) => Console.Error.WriteLine($"Alert not delivered to the webhook {label}: {reason}");
+                if (webhooks is not null) webhooks.Failed += (label, reason) => Console.Error.WriteLine(Loc.T("hl.err.webhook", label, reason));
                 // Said, not refused: the measures of the night and their report are worth having without the message.
-                if (o.SendSummary && (webhooks is null || webhooks.Count == 0)) Console.Error.WriteLine("--send-summary: no webhook is set in " + Settings.DefaultPath + ", so no summary will be sent.");
+                if (o.SendSummary && (webhooks is null || webhooks.Count == 0)) Console.Error.WriteLine(Loc.T("hl.err.nowebhook", Settings.DefaultPath));
 
                 // Before anything is probed: a night of measures must not end without a report because the path was never writable.
                 string? reportPath = null;
@@ -197,7 +208,7 @@ namespace PingTool
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
                     {
                         reportFailed = true;
-                        Console.Error.WriteLine("Could not write the report: " + ex.Message);
+                        Console.Error.WriteLine(Loc.T("hl.err.report", ex.Message));
                     }
                 }
 
@@ -213,7 +224,7 @@ namespace PingTool
                 ConsoleCancelEventHandler onInterrupt = (_, e) =>
                 {
                     e.Cancel = true;   // the process goes on to finish properly
-                    if (!interrupted.IsCancellationRequested) Console.Error.WriteLine("Interrupted: writing the report with what was seen so far.");
+                    if (!interrupted.IsCancellationRequested) Console.Error.WriteLine(Loc.T("hl.err.interrupted"));
                     interrupted.Cancel();
                 };
                 Console.CancelKeyPress += onInterrupt;
@@ -228,10 +239,10 @@ namespace PingTool
                     Console.CancelKeyPress -= onInterrupt;
                 }
                 Console.WriteLine(result.Summary + HeadlessRunner.ReportNote(reportPath, reportFailed));
-                if (pseudonyms.Count > 0) Console.Error.WriteLine("What the pseudonyms of the report stand for (keep this: it is not in the report):\r\n" + string.Join("\r\n", pseudonyms));
+                if (pseudonyms.Count > 0) Console.Error.WriteLine(Loc.T("hl.pseudonyms") + "\r\n" + string.Join("\r\n", pseudonyms));
                 if (o.SendSummary && webhooks is not null)   // waited for: the process ends right after
                     foreach (var sent in webhooks.SendNowAsync(HeadlessRunner.SummaryEvent(result, reportPath, reportFailed)).GetAwaiter().GetResult().Where(r => !r.Ok))
-                        Console.Error.WriteLine($"Summary not delivered to the webhook {sent.Label}: {sent.Detail}");
+                        Console.Error.WriteLine(Loc.T("hl.err.summary", sent.Label, sent.Detail));
                 return reportFailed ? HeadlessRunner.ErrorCode : result.ExitCode;
             }
             catch (ArgumentException ex)
@@ -260,7 +271,7 @@ namespace PingTool
             };
             waiting.Controls.Add(new Label
             {
-                Text = $"Sending a test alert to {webhookCount} webhook(s)...\r\nA receiver that does not answer can take up to about 20 seconds.",
+                Text = Loc.Count("pg.sending", webhookCount),
                 UseMnemonic = false,
                 AutoSize = false,
                 Location = new Point(12, 10),

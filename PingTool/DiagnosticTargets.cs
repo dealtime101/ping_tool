@@ -107,8 +107,9 @@ namespace PingTool
         // another discovery, running at the same time, could write over.
         public static List<string> Discover(out bool gatewayFound, out string noGatewayText)
         {
-            var targets = Discover(CardReaders(), out gatewayFound, out string? cardProblem, LocalAddressToInternet(), LocalAddressToInternet(AddressFamily.InterNetworkV6));
-            noGatewayText = gatewayFound ? "" : NoGatewayTextOf(cardProblem);
+            var targets = Discover(CardReaders(out string? listProblem), out gatewayFound, out string? cardProblem, LocalAddressToInternet(), LocalAddressToInternet(AddressFamily.InterNetworkV6));
+            string problems = string.Join(" ", new[] { listProblem, cardProblem }.OfType<string>());
+            noGatewayText = gatewayFound ? "" : NoGatewayTextOf(problems.Length == 0 ? null : problems);
             return targets;
         }
 
@@ -194,8 +195,10 @@ namespace PingTool
                 || VirtualShortNames.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase) && name[p.Length..].All(char.IsDigit));
         }
 
-        private static List<Func<NicSnapshot>> CardReaders()
+        // listProblem: the sentence for a list of cards that could not be read (not one card: all of them, perhaps), null when it was read.
+        private static List<Func<NicSnapshot>> CardReaders(out string? listProblem)
         {
+            listProblem = null;
             var readers = new List<Func<NicSnapshot>>();
             try
             {
@@ -218,9 +221,8 @@ namespace PingTool
             catch (Exception ex) when (IsCardFailure(ex))
             {
                 System.Diagnostics.Debug.WriteLine("Network cards could not be listed: " + ex.Message);
-                // Said like a card that could not be read (see ReadCards), so that the "no gateway" message gives the reason.
-                string reason = "the list of cards: " + ex.Message;
-                readers.Add(() => throw new InvalidOperationException(reason));
+                // Said in the "no gateway" message, with the reason (cut as in ReadCards).
+                listProblem = Loc.T("dg.cardlist", ex.Message.Length > 80 ? TextCut.Units(ex.Message, 77) + "..." : ex.Message);
             }
 
             return readers;

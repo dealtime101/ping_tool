@@ -73,7 +73,7 @@ namespace PingTool
             t.Append(d.FromLogFile ? Loc.T("ra.settings.log") : Loc.T("ra.settings", d.IntervalMs, d.TimeoutMs, d.PacketSize)).Append("\r\n");
             t.Append(Loc.T("ra.degraded", HostMonitor.WindowSize, d.DegradedLossPercent, d.DegradedLatencyMs,
                 d.DegradedMos > 0 ? Loc.T("rp.degraded.mos", d.DegradedMos.ToString("0.0", c)) : "")).Append("\r\n");
-            t.Append(Loc.T("ra.down", d.DownAfter)).Append("\r\n");
+            t.Append(Loc.Count("ra.down", d.DownAfter)).Append("\r\n");
             if (d.FromLogFile) t.Append(Loc.T("ra.defaults")).Append("\r\n");
             if (d.MaskedNote is not null) t.Append("\r\n").Append(d.MaskedNote).Append("\r\n");
 

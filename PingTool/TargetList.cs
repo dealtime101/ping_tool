@@ -18,11 +18,14 @@ namespace PingTool
         public static bool IsListFile(string path) => Path.GetExtension(path).ToLowerInvariant() is ".csv" or ".txt" or ".tsv";
 
         // A spreadsheet set to French saves a CSV in the Windows code page, not in UTF-8: the accents then come out as U+FFFD, and the file
-        // is read again as Latin-1, which has the same accented letters.
+        // is read again in that code page (1252 for French and English). Not Latin-1: it reads œ, Œ, € and ’ (0x80 to 0x9F in 1252) as
+        // invisible control characters.
         public static string ReadText(string path)
         {
             string text = File.ReadAllText(path);
-            return text.Contains('�') ? File.ReadAllText(path, Encoding.Latin1) : text;
+            if (!text.Contains('�')) return text;
+            var ansi = CodePagesEncodingProvider.Instance.GetEncoding(System.Globalization.CultureInfo.CurrentCulture.TextInfo.ANSICodePage) ?? Encoding.Latin1;
+            return File.ReadAllText(path, ansi);
         }
 
         public static Result Parse(string text)

@@ -99,6 +99,7 @@ namespace PingTool
             ["px.none"] = ("No usable profile in this file.", "Aucun profil utilisable dans ce fichier."),
 
             // ---- the settings file
+            ["st.null"] = ("the file holds null, not settings", "le fichier contient null, pas des réglages"),
             ["st.unread"] = ("The settings file could not be read ({0}). ", "Le fichier de réglages n'a pas pu être lu ({0}). "),
             ["st.unread.nokeep"] = ("It could not be kept aside either: PingTool will not replace it without first keeping a copy (settings.json.unread-...). ",
                 "Il n'a pas pu non plus être mis de côté : PingTool ne le remplacera pas sans en avoir d'abord gardé une copie (settings.json.unread-...). "),
@@ -131,6 +132,7 @@ namespace PingTool
             ["dg.nogateway"] = ("No network gateway was found (is the PC connected?). The router is not in the list: without it, the report cannot say whether the fault is on your side. The Internet references, and the DNS servers of the active network card when it has some, are tested all the same.",
                 "Aucune passerelle réseau n'a été trouvée (le PC est-il connecté ?). Le routeur n'est pas dans la liste : sans lui, le rapport ne peut pas dire si la panne est de votre côté. Les références Internet, et les serveurs DNS de la carte réseau active quand elle en a, sont testés quand même."),
             ["dg.cards.one"] = ("{0} network card could not be read ({1}): the gateway may be on it.", "{0} carte réseau n'a pas pu être lue ({1}) : la passerelle est peut-être dessus."),
+            ["dg.cardlist"] = ("The list of network cards could not be read ({0}): the gateway may be on one of them.", "La liste des cartes réseau n'a pas pu être lue ({0}) : la passerelle est peut-être sur l'une d'elles."),
             ["dg.cards.many"] = ("{0} network cards could not be read ({1}): the gateway may be on one of them.", "{0} cartes réseau n'ont pas pu être lues ({1}) : la passerelle est peut-être sur l'une d'elles."),
         };
     }

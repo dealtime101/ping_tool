@@ -115,7 +115,7 @@ namespace PingTool
             if (!d.FromLogFile) Row(h, Loc.T("rp.settings"), Loc.T("rp.settings.value", d.IntervalMs, d.TimeoutMs, d.PacketSize), E);
             Row(h, Loc.T(d.FromLogFile ? "rp.degraded.when.log" : "rp.degraded.when", HostMonitor.WindowSize), Loc.T("rp.degraded.value", d.DegradedLossPercent, d.DegradedLatencyMs)
                 + (d.DegradedMos > 0 ? Loc.T("rp.degraded.mos", d.DegradedMos.ToString("0.0", c)) : ""), E);
-            Row(h, Loc.T(d.FromLogFile ? "rp.down.when.log" : "rp.down.when"), Loc.T("rp.down.value", d.DownAfter), E);
+            Row(h, Loc.T(d.FromLogFile ? "rp.down.when.log" : "rp.down.when"), Loc.Count("rp.down.value", d.DownAfter), E);
             h.AppendLine("</table>");
 
             // The figures a provider's support asks for first, before any graph.

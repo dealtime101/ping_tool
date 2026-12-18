@@ -31,7 +31,7 @@ namespace PingTool
             {
                 try { record(ex); }
                 catch (Exception) { /* the report of the error must not become another one */ }
-                Console.Error.WriteLine("Unexpected error, the monitoring could not run: " + ex.GetType().Name + ": " + ex.Message);
+                Console.Error.WriteLine(Loc.T("hl.err.run", ex.GetType().Name + ": " + ex.Message));
                 return ErrorCode;
             }
         }
@@ -50,7 +50,7 @@ namespace PingTool
                 path = Path.GetFullPath(ScheduledMeasure.ExpandReportPath(rawPath, start));
                 if (Directory.Exists(path) || Path.GetFileName(path).Length == 0)
                 {
-                    problem = $"--report needs the file to write, and {path} is a folder.";
+                    problem = Loc.T("hl.err.folder", path);
                     return false;
                 }
 
@@ -62,7 +62,7 @@ namespace PingTool
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
             {
-                problem = $"The report cannot be written to {(path.Length > 0 ? path : rawPath)}: {ex.Message} Nothing was probed.";
+                problem = Loc.T("hl.err.path", path.Length > 0 ? path : rawPath, ex.Message);
                 return false;
             }
         }
@@ -194,7 +194,7 @@ namespace PingTool
                             // the run IS over, it is just the end and there is nothing to say.
                             bool theEnd = ex is OperationCanceledException && run.Token.IsCancellationRequested;
                             if (!theEnd && Interlocked.Exchange(ref alertProblemSaid, 1) == 0)
-                                Console.Error.WriteLine("An alert could not be raised, the monitoring goes on: " + ex.GetType().Name + ": " + ex.Message);
+                                Console.Error.WriteLine(Loc.T("hl.err.alert", ex.GetType().Name + ": " + ex.Message));
                         }
                     }
 
@@ -219,9 +219,9 @@ namespace PingTool
                 {
                     // A checkpoint of the night is told once (the next one tries again); the final report is always told, whatever was said
                     // before about the checkpoints: nobody tries again, and it is the one a scheduled task is waiting for.
-                    if (final) Console.Error.WriteLine("The final report could not be written: " + ex.GetType().Name + ": " + ex.Message);
+                    if (final) Console.Error.WriteLine(Loc.T("hl.err.final", ex.GetType().Name + ": " + ex.Message));
                     else if (Interlocked.Exchange(ref checkpointProblemSaid, 1) == 0)
-                        Console.Error.WriteLine("A report checkpoint could not be written, the next one will be tried: " + ex.GetType().Name + ": " + ex.Message);
+                        Console.Error.WriteLine(Loc.T("hl.err.checkpoint", ex.GetType().Name + ": " + ex.Message));
                     return false;
                 }
             }

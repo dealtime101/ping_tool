@@ -317,9 +317,9 @@ namespace PingTool
             IPStatus.DestinationNetworkUnreachable or IPStatus.DestinationHostUnreachable or IPStatus.DestinationProtocolUnreachable
                 or IPStatus.DestinationPortUnreachable or IPStatus.DestinationUnreachable or IPStatus.DestinationScopeMismatch
                 or IPStatus.BadRoute or IPStatus.BadDestination => new HopReply(HopStatus.Unreachable, address, ms),
-            IPStatus.NoResources or IPStatus.HardwareError or IPStatus.Unknown => new HopReply(HopStatus.Failed, null, 0, "ICMP status " + status),
-            _ when address is not null => new HopReply(HopStatus.Expired, address, ms, "answered " + status),
-            _ => new HopReply(HopStatus.Failed, null, 0, "ICMP status " + status),
+            IPStatus.NoResources or IPStatus.HardwareError or IPStatus.Unknown => new HopReply(HopStatus.Failed, null, 0, Loc.T("pa.icmp", status)),
+            _ when address is not null => new HopReply(HopStatus.Expired, address, ms, Loc.T("pa.answered", status)),
+            _ => new HopReply(HopStatus.Failed, null, 0, Loc.T("pa.icmp", status)),
         };
     }
 }

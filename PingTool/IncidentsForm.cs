@@ -47,8 +47,10 @@ namespace PingTool
             int W(int at100) => DpiScale.Scale(new Size(at100, 0), DeviceDpi).Width;
             list.Columns.Add(Loc.T("ui.in.col.host"), W(120));
             list.Columns.Add(Loc.T("ui.in.col.type"), W(70));
-            list.Columns.Add(Loc.T("ui.in.col.start"), W(130));
-            list.Columns.Add(Loc.T("ui.in.col.end"), W(130));
+            // As wide as the longest date of this culture (12/28/2026 10:58:58 PM in en-US), with the cell's padding as for the titles below.
+            int whenWidth = Math.Max(W(130), TextRenderer.MeasureText(When(new DateTime(2026, 12, 28, 22, 58, 58, DateTimeKind.Local)), list.Font).Width + W(16));
+            list.Columns.Add(Loc.T("ui.in.col.start"), whenWidth);
+            list.Columns.Add(Loc.T("ui.in.col.end"), whenWidth);
             list.Columns.Add(Loc.T("ui.in.col.duration"), W(80));
             list.Columns.Add(Loc.T("ui.in.col.failed"), W(58));
             var causeColumn = list.Columns.Add(Loc.T("ui.in.col.cause"), W(100));

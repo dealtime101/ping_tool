@@ -195,7 +195,7 @@ namespace PingTool
                     string reason = Loc.T(droppedWhileFailing ? "log.drop.reason.failing" : "log.drop.reason.slow");
                     string Span((DateTimeOffset From, DateTimeOffset To) g) => SpanText(g.From, g.To);
                     if (gaps.Count == 1)
-                        return Loc.T("log.drop.one", Dropped, Span(gaps[0]), reason);
+                        return Loc.Count("log.drop.gap", Dropped, Span(gaps[0]), reason);
 
                     // At most three are named; the rest is counted, so the sentence stays one a balloon can hold.
                     string named = string.Join("; ", gaps.Take(3).Select(Span)) + (gaps.Count > 3 ? Loc.T("log.drop.more", gaps.Count - 3) : "");
@@ -299,7 +299,7 @@ namespace PingTool
                 if (log.Pending == 0) retired.Remove(log);
             }
 
-            return lost == 0 ? null : Loc.T("log.retired.cap", lost, SpanText(from!.Value, to!.Value), MaxRetiredPending);
+            return lost == 0 ? null : Loc.Count("log.retired.cap", lost, SpanText(from!.Value, to!.Value), MaxRetiredPending);
         }
 
         // How many of the `here` pings of one log go so that the retired logs together keep at most `cap`: what exceeds the cap, and never
@@ -606,7 +606,7 @@ namespace PingTool
                         catch (Exception cut) when (IsFileFailure(cut))
                         {
                             unrecovered[path] = (start, bytes);
-                            throw new IOException(ex.Message + " (and the rows already written could not be taken back: the next write will first try again)", ex);
+                            throw new IOException(Loc.T("log.takeback.failed", ex.Message), ex);
                         }
 
                         throw;
