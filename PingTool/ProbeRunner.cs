@@ -85,6 +85,8 @@ namespace PingTool
         {
             var handler = new SocketsHttpHandler
             {
+                // Straight to the site: through the system's proxy, ConnectCallback would get the proxy's name and test ITS family.
+                UseProxy = false,
                 AllowAutoRedirect = false,
                 PooledConnectionLifetime = ConnectionLifetime,
                 AutomaticDecompression = DecompressionMethods.All,   // as for the plain client

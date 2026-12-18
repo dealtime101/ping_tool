@@ -169,8 +169,9 @@ namespace PingTool
             return ip.IsIPv6LinkLocal;
         }
 
-        // The private ranges (10/8, 172.16/12, 192.168/16, fc00::/7): an address of a network that is not on the Internet, but that is
-        // not necessarily the network of this PC - it can be one behind the router, or at the far end of a VPN.
+        // The private ranges (10/8, 172.16/12, 192.168/16, fc00::/7) and the shared one (100.64/10: a provider's CGNAT, the peers of a
+        // Tailscale VPN): an address of a network that is not on the Internet, but that is not necessarily the network of this PC - it can
+        // be one behind the router, or at the far end of a VPN.
         private static bool IsPrivateRange(IPAddress ip)
         {
             if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
@@ -179,7 +180,8 @@ namespace PingTool
                 var b = ip.GetAddressBytes();
                 return b[0] == 10
                     || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
-                    || (b[0] == 192 && b[1] == 168);
+                    || (b[0] == 192 && b[1] == 168)
+                    || (b[0] == 100 && (b[1] & 0xC0) == 64);
             }
 
             return ip.IsIPv6UniqueLocal;
