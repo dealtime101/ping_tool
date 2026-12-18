@@ -45,12 +45,18 @@ namespace PingTool
                 return false;
             }
 
+            // Every line the writers put down ends with its line break: a file that ends without one was cut in the middle of its last line (a
+            // crash, a disk that filled up). That line, if it is not a whole ping, is the one the crash left half-written: it is left out and the
+            // pings before it are read, instead of refusing the whole night for it. Only the LAST record: a damaged line anywhere else is said.
+            bool endsCut = csv.Length > 0 && csv[^1] is not ('\n' or '\r');
+            bool CutShort() => endsCut && !rows.MoveNext();
+
             while (rows.MoveNext())
             {
                 // `line` is the line of the FILE where the record starts, as an editor numbers it (a field with a line break in it
                 // makes the records after it come later than their rank).
                 var (r, line, problem) = rows.Current;
-                if (problem is not null) { error = $"Line {line}: {problem}"; return false; }
+                if (problem is not null) { if (CutShort()) break; error = $"Line {line}: {problem}"; return false; }
                 if (r.Count == 1 && r[0].Length == 0) continue;   // blank line
                 // A remark of the export (the log was incomplete): the mark in the first field and nothing in the others - alone (files written
                 // before) or with the four empty fields that give it as many columns as the header. A ping never begins with the mark: its
@@ -65,26 +71,26 @@ namespace PingTool
                         settings.Add(measuredWith);
                     continue;
                 }
-                if (r.Count != 5) { error = $"Line {line}: expected 5 fields, found {r.Count}."; return false; }
+                if (r.Count != 5) { if (CutShort()) break; error = $"Line {line}: expected 5 fields, found {r.Count}."; return false; }
                 if (!DateTimeOffset.TryParseExact(r[0], "yyyy-MM-dd'T'HH:mm:ss.fffzzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
-                { error = $"Line {line}: the date \"{Clip(r[0])}\" is not in the log format."; return false; }
+                { if (CutShort()) break; error = $"Line {line}: the date \"{Clip(r[0])}\" is not in the log format."; return false; }
 
                 long? rtt = null;
                 if (r[3].Length > 0)
                 {
                     if (!long.TryParse(r[3], NumberStyles.None, CultureInfo.InvariantCulture, out long ms))
-                    { error = $"Line {line}: the round-trip time \"{Clip(r[3])}\" is not a number."; return false; }
+                    { if (CutShort()) break; error = $"Line {line}: the round-trip time \"{Clip(r[3])}\" is not a number."; return false; }
                     // NumberStyles.None takes no sign, so a negative time (-1, the marker of a failure in memory) is already "not a number";
                     // what is bounded here is the other end: a time of years would drown every average of the replay.
-                    if (ms > MaxPlausibleRttMs) { error = $"Line {line}: the round-trip time {ms.ToString(CultureInfo.InvariantCulture)} ms is not plausible (more than one hour)."; return false; }
+                    if (ms > MaxPlausibleRttMs) { if (CutShort()) break; error = $"Line {line}: the round-trip time {ms.ToString(CultureInfo.InvariantCulture)} ms is not plausible (more than one hour)."; return false; }
                     rtt = ms;
                 }
 
-                if (r[1].Length == 0 || r[2].Length == 0) { error = $"Line {line}: the host or the status is empty."; return false; }
+                if (r[1].Length == 0 || r[2].Length == 0) { if (CutShort()) break; error = $"Line {line}: the host or the status is empty."; return false; }
                 // A ping that answered has its time (the writer gives "OK" only with one): a row that says OK and gives none is a damaged or
                 // hand-made line, and would be replayed as a lost ping whose cause is "OK", which skews the loss and the incidents. The
                 // other way round (a time on a row that names a failure) is read as the failure it names: nothing is skewed by it.
-                if (rtt is null && Unprotect(r[2]) == "OK") { error = $"Line {line}: the status is OK but there is no round-trip time (a ping that answered has one)."; return false; }
+                if (rtt is null && Unprotect(r[2]) == "OK") { if (CutShort()) break; error = $"Line {line}: the status is OK but there is no round-trip time (a ping that answered has one)."; return false; }
                 if (entries.Count >= MaxEntries) { error = TooManyPings(); return false; }
                 entries.Add(new LogEntry(time, Unprotect(r[1]), Unprotect(r[2]), rtt, Unprotect(r[4])));
             }
