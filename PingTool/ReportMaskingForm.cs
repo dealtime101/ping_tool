@@ -13,7 +13,7 @@ namespace PingTool
         {
             this.data = data;
             Text = Loc.T("ui.mask.title");
-            ClientSize = new Size(420, 304);
+            ClientSize = new Size(420, 340);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -39,8 +39,13 @@ namespace PingTool
                 ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 230), Size = new Size(396, 34),
             });
 
-            var ok = new Button { Text = Loc.T("ui.mask.save"), DialogResult = DialogResult.OK, Location = new Point(230, 266), Size = new Size(84, 28), UseVisualStyleBackColor = true };
-            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(324, 266), Size = new Size(84, 28), UseVisualStyleBackColor = true };
+            // The same data in a few lines, for a form or a chat that takes no file; with the boxes as they are now.
+            var support = new Button { Text = Loc.T("ui.mask.support"), Location = new Point(12, 266), Size = new Size(396, 28), UseVisualStyleBackColor = true };
+            support.Click += (_, _) => ShowSupport();
+            Controls.Add(support);
+
+            var ok = new Button { Text = Loc.T("ui.mask.save"), DialogResult = DialogResult.OK, Location = new Point(230, 302), Size = new Size(84, 28), UseVisualStyleBackColor = true };
+            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(324, 302), Size = new Size(84, 28), UseVisualStyleBackColor = true };
             AcceptButton = ok;
             CancelButton = cancel;
             Controls.Add(ok);
@@ -48,7 +53,7 @@ namespace PingTool
             ok.Click += (_, _) => Result = Current();
 
             // What the reader will get, before anything is saved: the report with the boxes as they are now, in the browser.
-            var preview = new Button { Text = Loc.T("ui.mask.preview"), Location = new Point(12, 266), Size = new Size(110, 28), AccessibleName = Loc.T("ui.mask.preview.an"), UseVisualStyleBackColor = true };
+            var preview = new Button { Text = Loc.T("ui.mask.preview"), Location = new Point(12, 302), Size = new Size(110, 28), AccessibleName = Loc.T("ui.mask.preview.an"), UseVisualStyleBackColor = true };
             preview.Click += (_, _) => ShowPreview();
             Controls.Add(preview);
             DpiScale.ScaleWindow(this);
@@ -81,6 +86,13 @@ namespace PingTool
             }
         }
 
+        private void ShowSupport()
+        {
+            string text = SupportSummary.Build(data with { ProviderView = provider.Checked }, Current(), out var key);
+            using (var dialog = TextWindow(Loc.T("ui.mask.supportbox"), text, editable: true)) dialog.ShowDialog(this);
+            ShowKey(this, key);
+        }
+
         private CheckBox Box(string text, int y)
         {
             string plain = text.Replace("&", "", StringComparison.Ordinal);   // what a screen reader says: without the access key mark
@@ -107,7 +119,9 @@ namespace PingTool
         }
 
         // A box that scrolls, not a message box: with many targets and addresses that one is taller than the screen, its OK button included.
-        internal static Form KeyWindow(IReadOnlyList<string> key)
+        internal static Form KeyWindow(IReadOnlyList<string> key) => TextWindow(Loc.T("ui.mask.keybox"), string.Join("\r\n", key), editable: false);
+
+        internal static Form TextWindow(string introText, string text, bool editable)
         {
             var dialog = new Form
             {
@@ -120,16 +134,18 @@ namespace PingTool
                 ShowInTaskbar = false,
                 BackColor = Color.FromArgb(64, 64, 64),
             };
-            var intro = new Label { Text = Loc.T("ui.mask.keybox"), ForeColor = Color.White, AutoSize = false, Location = new Point(12, 12), Size = new Size(496, 36) };
+            var intro = new Label { Text = introText,ForeColor = Color.White, AutoSize = false, Location = new Point(12, 12), Size = new Size(496, 36) };
             var list = new TextBox
             {
-                Text = string.Join("\r\n", key), Multiline = true, ReadOnly = true, WordWrap = false, ScrollBars = ScrollBars.Both,
+                Text = text, Multiline = true, ReadOnly = !editable, AcceptsReturn = editable, WordWrap = editable, ScrollBars = ScrollBars.Both,
                 BackColor = Color.FromArgb(64, 64, 64), ForeColor = Color.White, Location = new Point(12, 52), Size = new Size(496, 260), AccessibleName = intro.Text,
             };
             var copy = new Button { Text = Loc.T("ui.mask.copy"), Location = new Point(318, 322), Size = new Size(94, 28), UseVisualStyleBackColor = true };
             var close = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.OK, Location = new Point(418, 322), Size = new Size(90, 28), UseVisualStyleBackColor = true };
+            list.TextChanged += (_, _) => copy.Text = Loc.T("ui.mask.copy");   // what was copied is no longer what is shown
             copy.Click += (_, _) =>
             {
+                if (list.TextLength == 0) return;   // the clipboard refuses an empty text
                 try { Clipboard.SetText(list.Text); copy.Text = Loc.T("ui.mask.copied"); }
                 catch (System.Runtime.InteropServices.ExternalException ex) { MessageBox.Show(dialog, ex.Message, "PingTool", MessageBoxButtons.OK, MessageBoxIcon.Warning); }   // another program holds the clipboard
             };

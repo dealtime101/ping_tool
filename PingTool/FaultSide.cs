@@ -5,6 +5,10 @@ namespace PingTool
     // On which side of the router one outage most likely was. Unknown = the other targets do not settle it. None = not asked (a slowdown).
     internal enum FaultSide { None, Provider, Here, Target, Unknown }
 
+    // The local network during one outage: the router answered; a device did (which one is the router is not known, or it was not measured);
+    // one of them failed; none was measured.
+    internal enum LocalWitness { NotMeasured, Router, Device, Failed }
+
     // Diagnosis reads the states of the targets NOW; this reads the incidents, so that EACH outage of a report has its likely side: what a claim
     // to a provider needs. A hint from what the other targets did at that moment, not a proof, and the report says so.
     internal static class FaultSides
@@ -23,7 +27,10 @@ namespace PingTool
         private sealed record Seen(HostReport Report, Zone Zone, string Place, bool IsDns, List<Incident> Incidents);
 
         // One side per incident of d.Incidents, in the same order. Needs the real addresses: asked before anything is masked.
-        public static IReadOnlyList<FaultSide> For(ReportData d)
+        public static IReadOnlyList<FaultSide> For(ReportData d) => Judge(d).Select(x => x.Side).ToList();
+
+        // The same, with what was seen of the local network during each outage: a router that was not measured is not a router that answered.
+        public static IReadOnlyList<(FaultSide Side, LocalWitness Local)> Judge(ReportData d)
         {
             var end = d.PeriodEnd ?? d.GeneratedAt;
             var byHost = d.Incidents.ToLookup(i => i.Host, TargetKey.Comparer);
@@ -33,9 +40,8 @@ namespace PingTool
 
             return d.Incidents.Select(i =>
             {
-                if (i.Kind != IncidentKind.Outage) return FaultSide.None;
-                if (hosts.FirstOrDefault(h => TargetKey.Same(h.Report.Address, i.Host)) is not { } me || me.Zone == Zone.Other) return FaultSide.Unknown;
-                if (me.Zone == Zone.Local) return FaultSide.Here;
+                if (i.Kind != IncidentKind.Outage) return (FaultSide.None, LocalWitness.NotMeasured);
+                var me = hosts.FirstOrDefault(h => TargetKey.Same(h.Report.Address, i.Host));
 
                 // A name lookup says nothing of the link (the server asked may be the router). An entry for the same address is the same witness.
                 var others = hosts.Where(h => !ReferenceEquals(h, me) && !h.IsDns && MeasuredAt(h.Report, i.Start)).ToList();
@@ -45,14 +51,24 @@ namespace PingTool
                 var local = others.Where(h => h.Zone == Zone.Local).ToList();
                 // A printer switched off is not the local network: "here" takes every local target out, or the router itself.
                 var router = local.Where(h => gateways.Contains(h.Place)).ToList();
-                if (router.Any(Hit) || local.Count > 0 && local.All(Hit)) return FaultSide.Here;
-                if (changes.Any(t => (t - i.Start).Duration() <= NearChange)) return FaultSide.Unknown;
+                var witness = local.Count == 0 ? LocalWitness.NotMeasured
+                    : router.Count > 0 ? router.Any(Hit) ? LocalWitness.Failed : LocalWitness.Router
+                    : local.Any(Hit) ? LocalWitness.Failed : LocalWitness.Device;
+                return (Side(), witness);
 
-                var internet = others.Where(h => h.Zone == Zone.Internet && h.Place != me.Place).ToList();
-                if (internet.Any(h => !Hit(h))) return FaultSide.Target;
-                // Everything seen on the Internet failed: beyond the router only if the router was seen to answer or, when it is not known which
-                // target it is, if every local one did (the one that failed may be the router).
-                return internet.Count > 0 && local.Count > 0 && (router.Count > 0 || !local.Any(Hit)) ? FaultSide.Provider : FaultSide.Unknown;
+                FaultSide Side()
+                {
+                    if (me is null || me.Zone == Zone.Other) return FaultSide.Unknown;
+                    if (me.Zone == Zone.Local) return FaultSide.Here;
+                    if (router.Any(Hit) || local.Count > 0 && local.All(Hit)) return FaultSide.Here;
+                    if (changes.Any(t => (t - i.Start).Duration() <= NearChange)) return FaultSide.Unknown;
+
+                    var internet = others.Where(h => h.Zone == Zone.Internet && h.Place != me.Place).ToList();
+                    if (internet.Any(h => !Hit(h))) return FaultSide.Target;
+                    // Everything seen on the Internet failed: beyond the router only if the router was seen to answer or, when it is not known
+                    // which target it is, if every local one did (the one that failed may be the router).
+                    return internet.Count > 0 && local.Count > 0 && (router.Count > 0 || !local.Any(Hit)) ? FaultSide.Provider : FaultSide.Unknown;
+                }
             }).ToList();
         }
 

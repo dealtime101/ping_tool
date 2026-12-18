@@ -342,6 +342,8 @@ namespace PingTool
             ["ui.mask.keybox"] = ("What the pseudonyms of the report stand for (keep this: it is not in the file):", "Ce que désignent les pseudonymes du rapport (gardez ceci : ce n'est pas dans le fichier) :"),
             ["ui.mask.copy"] = ("&Copy", "&Copier"),
             ["ui.mask.copied"] = ("Copied", "Copié"),
+            ["ui.mask.support"] = ("Copy a &summary for the support...", "Copier le ré&sumé pour le support..."),
+            ["ui.mask.supportbox"] = ("A short text for the form or the chat of your provider. Correct it if needed, then copy it. Nothing is sent.", "Un texte court pour le formulaire ou le clavardage de votre fournisseur. Corrigez-le au besoin, puis copiez-le. Rien n'est envoyé."),
 
             // ---- Incidents
             ["ui.in.title"] = ("PingTool - Incidents", "PingTool - Incidents"),
