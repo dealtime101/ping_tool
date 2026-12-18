@@ -178,6 +178,22 @@ namespace PingTool
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
 
+            // Outages that come back regularly, when there are: the clearest one, in its own place above the list (all of them in the report).
+            var regular = IncidentPattern.For(incidents, culture);
+            int hintHeight = regular.Count > 0 ? 36 : 0;
+            var lblRegular = new Label
+            {
+                Text = regular.Count == 0 ? "" : Loc.T("ic.regular.hint", Loc.T("ic.regular.line", regular[0].Host, regular[0].Text))
+                    + (regular.Count > 1 ? Loc.T("ic.regular.more", regular.Count - 1) : ""),
+                UseMnemonic = false,
+                AutoSize = false,
+                AutoEllipsis = true,
+                Visible = regular.Count > 0,
+                Location = new Point(10, 40),
+                Size = new Size(880, 32),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            };
+
             var lblNote = new Label
             {
                 Text = Loc.T("ui.in.footer", HostMonitor.WindowSize),   // the dating rule of the report (IncidentLog.DatingNote), with the legend of the # column
@@ -194,8 +210,8 @@ namespace PingTool
             var split = new SplitContainer
             {
                 Orientation = Orientation.Horizontal,
-                Location = new Point(10, 40),
-                Size = new Size(880, 366),
+                Location = new Point(10, 40 + hintHeight),
+                Size = new Size(880, 366 - hintHeight),
                 SplitterDistance = 190,
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 Panel1MinSize = 80,
@@ -205,6 +221,7 @@ namespace PingTool
             split.Panel2.Controls.Add(details);
 
             Controls.Add(lblSummary);
+            Controls.Add(lblRegular);
             Controls.Add(split);
             Controls.Add(lblNote);
             Controls.Add(close);
@@ -215,7 +232,7 @@ namespace PingTool
                 BackColor = split.BackColor = palette.FormBack;
                 details.BackColor = palette.Back;
                 details.ForeColor = palette.BoxText;
-                lblSummary.ForeColor = palette.SummaryText;
+                lblSummary.ForeColor = lblRegular.ForeColor = palette.SummaryText;
                 lblNote.ForeColor = palette.NoteText;
             };
             applyColors();

@@ -280,6 +280,15 @@ namespace PingTool
                 if (sides.Any(x => x != FaultSide.None))
                     h.AppendLine(c, $"<p><small>{L("rp.side.note")}{(d.FromLogFile ? " " + L("rp.side.note.log") : "")}</small></p>");
 
+                // From the incidents listed above, so that the counts are those of the table (a report for a provider lists its own only).
+                var regular = IncidentPattern.For(listed.Select(x => x.First), c);
+                if (regular.Count > 0)
+                {
+                    h.AppendLine(c, $"<h3>{L("ic.regular")}</h3><ul>");
+                    foreach (var (host, text) in regular) h.AppendLine(c, $"<li>{H("ic.regular.line", WhoHost(host), E(text))}</li>");
+                    h.AppendLine(c, $"</ul><p><small>{E(IncidentPattern.Note)}</small></p>");
+                }
+
                 // The route to the target when each outage began, hop by hop, with what changed.
                 foreach (var i in listed.Select(x => x.First).Where(x => x.Path is not null))
                     h.AppendLine(c, $"<h3>{H("rp.path", WhoHost(i.Host), E(T(i.Start)))}</h3><pre>{E(i.PathText())}</pre>");
