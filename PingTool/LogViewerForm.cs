@@ -59,9 +59,12 @@ namespace PingTool
 
             compare.Click += async (_, _) =>
             {
-                compare.Enabled = false;
+                // All but Close: the other log is read in the background, and a dialog opened meanwhile would have the next one of the
+                // comparison (or its error) come up over it.
+                var busy = new[] { timeline, incidents, report, compare };
+                foreach (var b in busy) b.Enabled = false;
                 try { await CompareWith(entries, sources); }
-                finally { compare.Enabled = true; }
+                finally { foreach (var b in busy) b.Enabled = true; }
             };
 
             timeline.Click += (_, _) =>
