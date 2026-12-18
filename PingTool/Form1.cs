@@ -505,6 +505,8 @@ namespace PingTool
             {
                 settings.Save(Settings.DefaultPath);
                 if (tell && settings.KeptCopy is string copy) MessageBox.Show(Loc.T("st.changed", copy), "PingTool");
+                if (tellFailure && SecretText.TellUnencrypted())
+                    MessageBox.Show(Loc.T("st.plain", Settings.DefaultPath), "PingTool", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

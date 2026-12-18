@@ -11,7 +11,7 @@ namespace PingTool
         private const string Prefix = "dpapi:";
 
         // When Windows cannot encrypt (no user key to be had), the text is kept as it is: an alert that still goes out is worth more than
-        // an address lost on a save.
+        // an address lost on a save. But it is not silent: the first failure goes to the crash log, and the window says it (see TellUnencrypted).
         public static string Protect(string plain)
         {
             try
@@ -20,10 +20,17 @@ namespace PingTool
             }
             catch (Exception ex) when (ex is CryptographicException or PlatformNotSupportedException)
             {
-                System.Diagnostics.Debug.WriteLine($"Secret not encrypted: {ex.GetType().Name}");
+                if (Interlocked.CompareExchange(ref unencrypted, 1, 0) == 0)
+                    CrashLog.TryAppend(CrashLog.DefaultPath, CrashLog.Entry(ex, DateTimeOffset.Now, AppVersion.Display, fatal: false));
                 return plain;
             }
         }
+
+        // 0 = every secret was encrypted, 1 = one was written in clear and nobody was told yet, 2 = told.
+        private static int unencrypted;
+
+        // True once, the first time it is asked after a secret was written in clear: the caller tells the person.
+        public static bool TellUnencrypted() => Interlocked.CompareExchange(ref unencrypted, 2, 1) == 1;
 
         // False when the text is encrypted and this user, on this PC, cannot read it (or it was damaged).
         public static bool TryReveal(string stored, out string plain)

@@ -245,7 +245,7 @@ namespace PingTool
                         Console.Error.WriteLine(Loc.T("hl.err.summary", sent.Label, sent.Detail));
                 return reportFailed ? HeadlessRunner.ErrorCode : result.ExitCode;
             }
-            catch (ArgumentException ex)
+            catch (InputException ex)   // only what was typed: a bug's ArgumentException goes on to Guarded and the crash log
             {
                 Console.Error.WriteLine(ex.Message);
                 return HeadlessRunner.ErrorCode;

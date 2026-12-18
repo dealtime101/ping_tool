@@ -375,6 +375,9 @@ namespace PingTool
                 "Au moins un journal ne dit pas, pour toute sa période, les réglages de sonde (intervalle, délai, taille de paquet) et les limites utilisées (journal d'une version antérieure), et aucun ne dit ce qui a changé d'autre entre les périodes : les deux sont lues avec les limites par défaut, et un intervalle ou une taille de paquet différents peuvent à eux seuls changer les chiffres. Notez ce que vous avez changé."),
 
             // ---- what a run without a window writes to the error output
+            ["hl.in.duration"] = ("The duration must be longer than zero and no longer than {0} days.", "La durée doit être plus longue que zéro et pas plus de {0} jours."),
+            ["hl.in.checkpoint"] = ("The time between checkpoints must be longer than zero and no longer than {0} days.", "Le temps entre deux rapports intermédiaires doit être plus long que zéro et pas plus de {0} jours."),
+            ["hl.in.none"] = ("No target to probe: give addresses, --diagnose, or save some in the window first.", "Aucune cible à sonder : donnez des adresses, --diagnose, ou enregistrez-en d'abord dans la fenêtre."),
             ["hl.err.run"] = ("Unexpected error, the monitoring could not run: {0}", "Erreur inattendue, la surveillance n'a pas pu se faire : {0}"),
             ["hl.err.folder"] = ("--report needs the file to write, and {0} is a folder.", "--report demande le fichier à écrire, et {0} est un dossier."),
             ["hl.err.path"] = ("The report cannot be written to {0}: {1} Nothing was probed.", "Le rapport ne peut pas être écrit dans {0} : {1} Rien n'a été sondé."),

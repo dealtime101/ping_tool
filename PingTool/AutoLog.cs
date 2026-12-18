@@ -520,7 +520,9 @@ namespace PingTool
 
         private bool FlushCore()
         {
-            lastError = null;
+            // The error of THIS write, put in lastError at its end: the one before stays on record while a retry on a failed share takes its
+            // tens of seconds, so that pings dropped meanwhile are said to be lost to an unwritable folder, not to a slow disk.
+            string? error = null;
             // What is queued now; what arrives while the disk is being written waits for the next flush. The batch is the front of the queue
             // and stays in it until the write is over; it is not given up meanwhile (see inFlight).
             List<LogEntry> batch;
@@ -530,7 +532,7 @@ namespace PingTool
                 inFlight = batch.Count;
             }
 
-            if (batch.Count == 0) return true;
+            if (batch.Count == 0) { lastError = null; return true; }
 
             // Distinct hosts get distinct files (FileName adds a hash when it had to change the name); rows carry their host anyway.
             var written = new HashSet<LogEntry>(ReferenceEqualityComparer.Instance);
@@ -555,7 +557,7 @@ namespace PingTool
                     using var gate = FileGate.TryEnter(path, TimeSpan.FromMilliseconds(250));
                     if (gate is null)
                     {
-                        lastError = Loc.T("log.other.window");
+                        error = Loc.T("log.other.window");
                         continue;
                     }
 
@@ -564,11 +566,11 @@ namespace PingTool
                         bool back = TakeBack(path, failed, out string? why);
                         if (!back)
                         {
-                            lastError = Loc.T("log.takeback.wait", Path.GetFileName(path), why ?? "");
+                            error = Loc.T("log.takeback.wait", Path.GetFileName(path), why ?? "");
                             continue;
                         }
 
-                        if (why is not null) lastError = why;
+                        if (why is not null) error = why;
                     }
 
                     // The first time a file is written to, the whole of it is read (a row cut by a crash can sit inside a quoted field). The file
@@ -615,10 +617,11 @@ namespace PingTool
                 }
                 catch (Exception ex) when (IsFileFailure(ex))
                 {
-                    lastError = ex.Message;
+                    error = ex.Message;
                 }
             }
 
+            lastError = error;
             lock (queue)
             {
                 inFlight = 0;   // before the removal: what stays of the batch is a plain waiting entry again

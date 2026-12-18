@@ -5,6 +5,9 @@ namespace PingTool
 {
     internal sealed record HeadlessResult(int ExitCode, string Summary, ReportData Report);
 
+    // What the person gave is wrong (a duration, a target): told in one line. Any other ArgumentException is a bug and goes to the crash log.
+    internal sealed class InputException(string message) : ArgumentException(message);
+
     // PingTool without a window ("--headless --duration 8h --report night.html"): for the Task Scheduler or a script. It probes the targets
     // with the same probes, monitor, incident detection and report as the window, for the given time, writes the report and says by its
     // exit code whether anything went wrong: 0 = no incident (outside maintenance windows), 1 = at least one outage or slowdown, 2 = it could not run.
@@ -93,23 +96,23 @@ namespace PingTool
             // would be cancelled before the first probe and end as "No probe was made", with nothing to say that the duration was why (the
             // command line asks for 5 seconds at least, see StartupOptions.MinDuration; this door only needs a duration that lets a probe be made).
             if (duration <= TimeSpan.Zero || duration > StartupOptions.MaxDuration)
-                throw new ArgumentException($"The duration must be longer than zero and no longer than {(int)StartupOptions.MaxDuration.TotalDays} days.");
+                throw new InputException(Loc.T("hl.in.duration", (int)StartupOptions.MaxDuration.TotalDays));
 
             // The time between two checkpoints is a duration like the other: with zero the report would be built and written in a tight loop
             // for the whole run (a processor and a disk busy for nothing), and a negative one makes the delay throw an exception that
             // nobody catches there, which loses the final report. Past the ceiling the delay would refuse it too.
             if (checkpointEvery is { } every && (every <= TimeSpan.Zero || every > StartupOptions.MaxDuration))
-                throw new ArgumentException($"The time between checkpoints must be longer than zero and no longer than {(int)StartupOptions.MaxDuration.TotalDays} days.");
+                throw new InputException(Loc.T("hl.in.checkpoint", (int)StartupOptions.MaxDuration.TotalDays));
 
             var targets = new List<(string Address, ProbeTarget Target)>();
             foreach (string address in addresses.Distinct(TargetKey.Comparer))
             {
                 if (!ProbeTarget.TryParse(address, out var t, out string problem))
-                    throw new ArgumentException($"\"{address}\": {problem}");
+                    throw new InputException($"\"{address}\": {problem}");
                 targets.Add((address, t));
             }
 
-            if (targets.Count == 0) throw new ArgumentException("No target to probe: give addresses, --diagnose, or save some in the window first.");
+            if (targets.Count == 0) throw new InputException(Loc.T("hl.in.none"));
 
             var sessions = new List<HostSession>();
             foreach (var (address, _) in targets)

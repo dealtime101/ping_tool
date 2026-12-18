@@ -109,6 +109,8 @@ namespace PingTool
             public string Signature { get; } = signature;
             public string Path { get; } = path;
             public int Repeats = 1, Written = 1;
+            // When it came last: the final note is written when the process ends, maybe hours after the error stopped.
+            public DateTimeOffset Last = DateTimeOffset.Now;
         }
 
         private const int MaxSeen = 8;
@@ -138,8 +140,10 @@ namespace PingTool
         {
             string[] lines = error.Signature.Split("\r\n", 3);
             string name = lines[0] == "FATAL" && lines.Length > 1 ? lines[1] : lines[0];
-            return DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)
-                + " The same error again: " + error.Repeats.ToString(CultureInfo.InvariantCulture) + (final ? " times in all" : " times so far")
+            const string Time = "yyyy-MM-dd HH:mm:ss zzz";
+            return DateTimeOffset.Now.ToString(Time, CultureInfo.InvariantCulture)
+                + " The same error again: " + error.Repeats.ToString(CultureInfo.InvariantCulture)
+                + (final ? " times in all, the last at " + error.Last.ToString(Time, CultureInfo.InvariantCulture) : " times so far")
                 + " (see the entry above: " + TextCut.Units(name.Split('\n')[0], 200) + ").\r\n\r\n";
         }
 
@@ -208,6 +212,7 @@ namespace PingTool
                         recent.Remove(known);   // the most recent last
                         recent.Add(known);
                         known.Repeats++;
+                        known.Last = DateTimeOffset.Now;
                         if (!IsMilestone(known.Repeats)) return true;   // counted, not written: it is in the entry above
                         entry = RepeatNote(known);
                     }
