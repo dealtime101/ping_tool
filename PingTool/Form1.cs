@@ -877,7 +877,7 @@ namespace PingTool
             RenderSelected();
         }
 
-        private void btnExport_Click(object? sender, EventArgs e)
+        private async void btnExport_Click(object? sender, EventArgs e)
         {
             if (log.Count == 0)
             {
@@ -892,24 +892,40 @@ namespace PingTool
             };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
+            // Written on another thread, as the report is (btnReport_Click): a big log, or a share that is slow or gone, must not freeze the
+            // window nor delay the probes, which come back to its thread. The notes and settings are copied here; the log takes its own
+            // picture under its lock (WriteCsv). The button is off until it is over.
+            string target = dialog.FileName;
+            var notes = networkEvents.ToList();
+            var settingsRows = loggedSettings.ToList();
+            btnExport.Enabled = false;
+            Cursor = Cursors.WaitCursor;
             try
             {
-                // UTF-8 with BOM so Excel reads accented host names correctly.
-                using (var writer = new StreamWriter(dialog.FileName, false, new System.Text.UTF8Encoding(true)))
-                    log.WriteCsv(writer, networkEvents.ToList(), loggedSettings);   // the notes of the person and the settings of the run go with the pings
+                await Task.Run(() =>
+                {
+                    // UTF-8 with BOM so Excel reads accented host names correctly.
+                    using var writer = new StreamWriter(target, false, new System.Text.UTF8Encoding(true));
+                    log.WriteCsv(writer, notes, settingsRows);   // the notes of the person and the settings of the run go with the pings
+                });
+                if (closing || IsDisposed) return;
 
                 // The file is not the whole session once the log has let its oldest pings go: say so.
                 if (log.DroppedNote is string dropped)
                     MessageBox.Show(Loc.T("ui.msg.incomplete", dropped, log.Entries.First().Time.ToLocalTime().ToString("G", CultureInfo.CurrentCulture),
                         chkSaveLog.Text.Replace("&", "", StringComparison.Ordinal)), "PingTool");   // the label as it is on screen: without the & that marks the key
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show(Loc.T("ui.msg.writefail", ex.Message), "PingTool");
+                if (!closing && !IsDisposed) MessageBox.Show(Loc.T("ui.msg.writefail", ex.Message), "PingTool");
             }
-            catch (UnauthorizedAccessException ex)
+            finally
             {
-                MessageBox.Show(Loc.T("ui.msg.writefail", ex.Message), "PingTool");
+                if (!IsDisposed)
+                {
+                    Cursor = Cursors.Default;
+                    btnExport.Enabled = true;
+                }
             }
         }
 
