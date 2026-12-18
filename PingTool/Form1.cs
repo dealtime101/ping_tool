@@ -1468,7 +1468,8 @@ namespace PingTool
             if (selected is not { } session) return;
 
             using var dialog = new TargetOptionsForm(session.Address, session.Options,
-                (int)numSlow.Value, (int)numLoss.Value, (int)numDownAfter.Value);
+                (int)numSlow.Value, (int)numLoss.Value, (int)numDownAfter.Value,
+                () => log.Entries.Where(e => e.Host == session.Address).Select(e => new LimitSuggestion.Sample(e.Time, e.RttMs ?? -1, IsExpected(e.Time))).ToList());
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
             session.Options = dialog.Result;

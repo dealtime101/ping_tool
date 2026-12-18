@@ -9,10 +9,11 @@ namespace PingTool
 
         public TargetOptions? Result { get; private set; }
 
-        public TargetOptionsForm(string address, TargetOptions? current, int globalSlow, int globalLoss, int globalDown)
+        // samples: the pings of this target that the window still holds, read when "Suggest" is pressed.
+        public TargetOptionsForm(string address, TargetOptions? current, int globalSlow, int globalLoss, int globalDown, Func<IReadOnlyList<LimitSuggestion.Sample>> samples)
         {
             Text = Loc.T("ui.to.title");
-            ClientSize = new Size(380, 360);
+            ClientSize = new Size(380, 470);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -28,8 +29,8 @@ namespace PingTool
             // The & makes the next letter an access key. Two kinds, and they do not do the same: Alt+N (name) and Alt+V (service) belong to
             // a LABEL, which takes the focus to the box that follows it; Alt+S, Alt+L and Alt+D (the three limits) belong to the CHECK BOX
             // "own value" of the row (see Row), so the key ticks or unticks it, which enables the number beside it (the own value is kept in
-            // memory while unticked, so pressing it twice loses nothing); Alt+F ticks or unticks the route. Six different letters, so that no
-            // key means two things (in each language: the French ones are N, V, L, P, R and S).
+            // memory while unticked, so pressing it twice loses nothing); Alt+F ticks or unticks the route and Alt+G is the button that suggests
+            // a limit. Seven different letters, so that no key means two things (in each language: the French ones are N, V, L, P, R, S and O).
             Controls.Add(new Label { Text = Loc.T("ui.to.name"), ForeColor = Color.White, AutoSize = true, Location = new Point(12, 36) });
             label = new TextBox
             {
@@ -55,18 +56,29 @@ namespace PingTool
                 Row(2, Loc.T("ui.to.down"), Limits.DownAfter, current?.DownAfter, globalDown),
             };
 
-            var route = new CheckBox { Text = Loc.T("ui.to.route"), ForeColor = Color.White, AutoSize = true, Location = new Point(12, 234), Checked = current?.Route == true };
+            var suggest = new Button { Text = Loc.T("ui.to.suggest"), Location = new Point(12, 234), Size = new Size(356, 28), UseVisualStyleBackColor = true };
+            // What the limit comes from and what it would have done, before OK keeps it. Read out when it changes (a live region).
+            var why = new Label { Text = Loc.T("ui.to.suggest.help"), ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 266), Size = new Size(356, 76), LiveSetting = System.Windows.Forms.Automation.AutomationLiveSetting.Polite };
+            Controls.Add(suggest);
+            Controls.Add(why);
+            suggest.Click += (_, _) =>
+            {
+                why.Text = Suggest(samples(), current?.SlowMs ?? globalSlow);
+                why.AccessibilityObject.RaiseLiveRegionChanged();
+            };
+
+            var route = new CheckBox { Text = Loc.T("ui.to.route"), ForeColor = Color.White, AutoSize = true, Location = new Point(12, 346), Checked = current?.Route == true };
             Controls.Add(route);
 
             // Said where the limits are, not only in the code: a limit changed during a run shows no change, and looks as if it was not saved.
             Controls.Add(new Label
             {
                 Text = Loc.T("ui.to.help"),
-                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 262), Size = new Size(356, 50),
+                ForeColor = Color.Silver, AutoSize = false, Location = new Point(12, 374), Size = new Size(356, 50),
             });
 
-            var ok = new Button { Text = Loc.T("ui.ok"), DialogResult = DialogResult.OK, Location = new Point(190, 320), Size = new Size(84, 28), UseVisualStyleBackColor = true };
-            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(284, 320), Size = new Size(84, 28), UseVisualStyleBackColor = true };
+            var ok = new Button { Text = Loc.T("ui.ok"), DialogResult = DialogResult.OK, Location = new Point(190, 430), Size = new Size(84, 28), UseVisualStyleBackColor = true };
+            var cancel = new Button { Text = Loc.T("ui.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(284, 430), Size = new Size(84, 28), UseVisualStyleBackColor = true };
             AcceptButton = ok;
             CancelButton = cancel;
             Controls.Add(ok);
@@ -78,6 +90,24 @@ namespace PingTool
                 limits[1].Own.Checked ? (int)limits[1].Value.Value : null,
                 limits[2].Own.Checked ? (int)limits[2].Value.Value : null,
                 service.Text, route.Checked));
+        }
+
+        // Puts the suggested "slow above" in its row (nothing is kept before OK) and gives the sentence that goes with it; the sentence alone
+        // when there is too little to go by. usedMs = the limit there was when the window opened, to compare with.
+        private string Suggest(IReadOnlyList<LimitSuggestion.Sample> samples, int usedMs)
+        {
+            if (LimitSuggestion.For(samples) is not { } found)
+            {
+                var (replies, span) = LimitSuggestion.Usable(samples);
+                return Loc.T("ui.to.suggest.short", replies, IncidentLog.FormatDuration(span), LimitSuggestion.MinReplies, LimitSuggestion.MinSpan.TotalMinutes);
+            }
+
+            limits[0].Own.Checked = true;
+            limits[0].Value.Value = found.SlowMs;
+            int Alerts(int slowMs) => LimitSuggestion.SlowAlerts(samples, slowMs, (int)limits[1].Value.Value, (int)limits[2].Value.Value);
+            return Loc.T("ui.to.suggest.found", found.SlowMs, found.Replies, found.Median, found.P95)
+                + " " + Loc.T("ui.to.suggest.alerts", found.SlowMs, Alerts(found.SlowMs))
+                + (usedMs == found.SlowMs ? "" : " " + Loc.T("ui.to.suggest.before", usedMs, Alerts(usedMs)));
         }
 
         // One limit: "own value" box + the number (greyed and showing the global value while unticked).
