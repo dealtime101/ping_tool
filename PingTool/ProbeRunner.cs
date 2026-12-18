@@ -583,6 +583,7 @@ namespace PingTool
                 }
                 catch (OperationCanceledException) { return (server, null, "no answer in time", clock.ElapsedMilliseconds); }
                 catch (SocketException ex) { return (server, null, ex.SocketErrorCode.ToString(), clock.ElapsedMilliseconds); }
+                catch (IOException ex) { return (server, null, ex.Message, clock.ElapsedMilliseconds); }   // the TCP retry of a reply cut short (DnsClient)
             }
 
             var asked = await Task.WhenAll(servers.Select(Ask));

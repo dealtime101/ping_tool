@@ -1356,7 +1356,7 @@ namespace PingTool
                 run.DegradedLatencyMs, run.DegradedLossPercent,
                 sessions.Select(s => new HostReport(s.Address, s.IpText, s.Monitor.State, s.Stats.Sent, s.Stats.Lost,
                     s.Stats.LossPercent, s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
-                    s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures())).ToList(),
+                    s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures(), s.Stats.First, s.Stats.LastAt)).ToList(),
                 Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
                 incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos);
 

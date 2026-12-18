@@ -116,15 +116,17 @@ namespace PingTool
         // and what it has not finished is left (the process ends anyway). True when everything got out in time.
         public static bool FlushWithin(AutoLog? current, List<AutoLog> retired, TimeSpan limit)
         {
-            // Both are tried whatever the first gives; a retired log that is still there afterwards could not get everything out.
-            var work = Task.Run(() =>
-            {
-                FlushRetired(retired);
-                bool currentOut = current?.Flush() ?? true;
-                return currentOut && retired.Count == 0;
-            });
-            try { return work.Wait(limit) && work.Result; }
-            catch (AggregateException) { return false; }
+            // Each log on its own pool thread, all under the same limit: an old folder on a share that no longer answers must not spend the
+            // time of the current log, whose folder may be fine. A retired log that is still there afterwards could not get everything out.
+            var logs = retired.ToList();
+            var tries = logs.Select(r => Task.Run(r.Flush)).ToList();
+            var currentTry = Task.Run(() => current?.Flush() ?? true);
+            bool inTime;
+            try { inTime = Task.WhenAll(tries.Append(currentTry)).Wait(limit); }
+            catch (AggregateException) { inTime = false; }
+            for (int i = 0; i < logs.Count; i++)
+                if (tries[i].IsCompletedSuccessfully && tries[i].Result) retired.Remove(logs[i]);
+            return inTime && currentTry.Result && retired.Count == 0;
         }
 
         public static readonly TimeSpan CloseWait = TimeSpan.FromSeconds(3);

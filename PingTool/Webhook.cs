@@ -9,8 +9,9 @@ namespace PingTool
     // One alert, as the webhooks receive it.
     internal sealed record WebhookEvent(string Host, HostChange Change, string Text, TimeSpan? Outage, DateTimeOffset Time);
 
-    // RetryAfter: how long the receiver asked to be left alone with its last refusal, null when it did not.
-    internal sealed record WebhookResult(string Label, bool Ok, string Detail, TimeSpan? RetryAfter = null);
+    // RetryAfter: how long the receiver asked to be left alone with its last refusal, null when it did not. Transient: the last failure may
+    // pass (no network, no answer in time, 429, 5xx), so the alert is worth keeping.
+    internal sealed record WebhookResult(string Label, bool Ok, string Detail, TimeSpan? RetryAfter = null, bool Transient = false);
 
     internal static class WebhookTest
     {
@@ -206,13 +207,20 @@ namespace PingTool
 
         private readonly TimeSpan closeGrace;
 
+        // How an alert whose delivery failed for a reason that may pass is kept (see Work): first pause, longest pause, longest it is kept.
+        public static readonly TimeSpan DefaultHoldFirst = TimeSpan.FromSeconds(15), HoldMax = TimeSpan.FromMinutes(5), DefaultMaxAge = TimeSpan.FromHours(1);
+        private readonly TimeSpan holdFirst, maxAge;
+
         // The handler of the real sender. The program may run for days with this one client: its connections are renewed after a few
         // minutes (ConnectionLifetime), so that a receiver that moved to another address (a failover, a CDN) is reached again.
         internal static SocketsHttpHandler CreateHandler() => new() { AllowAutoRedirect = false, PooledConnectionLifetime = ProbeRunner.ConnectionLifetime };
 
         public WebhookSender(IEnumerable<Uri> urls, string version, HttpMessageHandler? handler = null,
-                             TimeSpan[]? retryDelays = null, TimeSpan? timeout = null, TimeSpan? closeGrace = null)
+                             TimeSpan[]? retryDelays = null, TimeSpan? timeout = null, TimeSpan? closeGrace = null,
+                             TimeSpan? holdFirst = null, TimeSpan? maxAge = null)
         {
+            this.holdFirst = holdFirst ?? DefaultHoldFirst;
+            this.maxAge = maxAge ?? DefaultMaxAge;
             this.version = version;
             this.closeGrace = closeGrace ?? DefaultCloseGrace;
             this.timeout = timeout ?? DefaultTimeout;
@@ -277,6 +285,18 @@ namespace PingTool
                 await foreach (var e in target.Queue.Reader.ReadAllAsync(stop.Token))
                 {
                     var result = await DeliverAsync(target.Label, target.Url, e, stop.Token);
+                    // A failure that may pass (the network of this PC is down, the receiver does not answer, 5xx) keeps the alert at the head
+                    // of the line: tried again after a pause that doubles up to HoldMax, until it is older than MaxAge. The alerts that come
+                    // meanwhile wait in the queue behind it (its cap of MaxQueued still says what is dropped). Closing ends the pauses.
+                    var held = System.Diagnostics.Stopwatch.StartNew();
+                    var pause = holdFirst;
+                    while (!result.Ok && result.Transient && held.Elapsed + pause <= maxAge && !closing.IsCancellationRequested)
+                    {
+                        try { await Task.Delay(result.RetryAfter is { } asked && asked > pause ? asked : pause, closing.Token); }
+                        catch (OperationCanceledException) { break; }
+                        pause = pause * 2 < HoldMax ? pause * 2 : HoldMax;
+                        result = await DeliverAsync(target.Label, target.Url, e, stop.Token);
+                    }
                     // A delivery cut short because the sender is being closed did not fail: the user quit, nothing is wrong with the receiver.
                     if (!result.Ok && !stop.IsCancellationRequested) RaiseFailed(result.Label, result.Detail);
                     // The next alert would be refused as well inside the time the receiver asked for, and lost: it waits in the queue. When the
@@ -309,6 +329,7 @@ namespace PingTool
         {
             string last = "";
             var wait = TimeSpan.Zero;
+            bool transient = false;
             for (int attempt = 0; attempt <= retryDelays.Length; attempt++)
             {
                 if (attempt > 0)
@@ -322,10 +343,11 @@ namespace PingTool
                 if (ok) return new WebhookResult(label, true, detail);
                 last = detail;
                 wait = retryAfter ?? TimeSpan.Zero;
-                if (!retry || token.IsCancellationRequested) break;
+                transient = retry && !token.IsCancellationRequested;
+                if (!transient) break;
             }
 
-            return new WebhookResult(label, false, last, wait > TimeSpan.Zero ? wait : null);
+            return new WebhookResult(label, false, last, wait > TimeSpan.Zero ? wait : null, transient);
         }
 
         // The longest the queue of a webhook is held for a Retry-After (a date years ahead is a mistake of the receiver).

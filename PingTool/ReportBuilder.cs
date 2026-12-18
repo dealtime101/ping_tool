@@ -17,7 +17,9 @@ namespace PingTool
         // The service the user declared for the target, when there is one (named in the diagnosis lines: see ServiceDiagnosis).
         string? Service = null,
         // Each router on the way, when the target was followed hop by hop (see RouteWatch).
-        RouteFigures? Route = null);
+        RouteFigures? Route = null,
+        // The first and the last ping measured (null = not recorded): whether it can witness a moment (see FaultSides).
+        DateTimeOffset? FirstPing = null, DateTimeOffset? LastPing = null);
 
     // The probe settings a run was STARTED with: the boxes can be changed after Stop, and a report must describe the measures it holds.
     internal sealed record RunSettings(int IntervalMs, int TimeoutMs, int PacketSize, int DegradedLatencyMs, int DegradedLossPercent, int DownAfter, double DegradedMos = 0);

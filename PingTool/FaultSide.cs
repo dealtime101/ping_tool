@@ -77,6 +77,8 @@ namespace PingTool
         // Several logs opened together do not all cover the same hours: a target that was not pinged then is not a witness.
         private static bool MeasuredAt(HostReport x, DateTimeOffset time)
         {
+            // To the second when it is known: a target first measured at 10:40 is no witness for 10:05, although both are in the hour of 10.
+            if (x.FirstPing is { } first && x.LastPing is { } last) return first <= time + Slack && time <= last + Slack;
             if (x.Hours is null) return true;
             var local = time.ToLocalTime();
             return x.Hours.Any(h => h.Sent > 0 && h.Hour.Date == local.Date && h.Hour.Hour == local.Hour);

@@ -26,7 +26,13 @@ namespace PingTool
             Sent = Lost = 0;
             Min = Max = null;
             hours.Clear();
+            First = LastAt = null;
         }
+
+        // The first and the last ping that came with its time: when this target was measured, to the second (an hour of the grid may be
+        // only partly measured).
+        public DateTimeOffset? First { get; private set; }
+        public DateTimeOffset? LastAt { get; private set; }
 
         // Pings sent and lost per clock hour (for the pings that came with their time), oldest first. The key is the REAL hour (the instant
         // it starts, with the offset of the clock then): the local hour that happens twice when the clocks go back is two keys, so a bad
@@ -46,6 +52,8 @@ namespace PingTool
                 var hour = new DateTimeOffset(local.Year, local.Month, local.Day, local.Hour, 0, 0, local.Offset);
                 hours.TryGetValue(hour, out var h);
                 hours[hour] = (h.Sent + 1, h.Lost + (ping < 0 ? 1 : 0));
+                if (First is null || when < First) First = when;
+                if (LastAt is null || when > LastAt) LastAt = when;
             }
 
             // A loss breaks the chain: the next reply is not compared with one from before the gap, which may

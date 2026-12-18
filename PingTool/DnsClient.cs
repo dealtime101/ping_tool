@@ -15,8 +15,8 @@ namespace PingTool
     }
 
     // One question to one resolver over UDP, for the dns:// options #server= and #type=. The system resolver cannot be told which server to
-    // ask, and hides what it answered; this one asks the server named and reads the records back. A reply cut short (TC bit) is read as far as
-    // it goes: the name servers of a CDN or a mail host fit in 512 bytes, and the point is to compare, not to list everything.
+    // ask, and hides what it answered; this one asks the server named and reads the records back. A reply cut short (TC bit) is asked again
+    // over TCP (QueryTcpAsync).
     internal static class DnsClient
     {
         internal sealed record Reply(int Rcode, IReadOnlyList<string> Records);
@@ -38,8 +38,26 @@ namespace PingTool
             while (true)
             {
                 int n = await socket.ReceiveAsync(buffer, token);
-                if (n >= 12 && buffer[0] == id[0] && buffer[1] == id[1]) return Parse(buffer, n, code);   // a stray datagram with another id is ignored
+                if (n < 12 || buffer[0] != id[0] || buffer[1] != id[1]) continue;   // a stray datagram with another id is ignored
+                // TC: the reply did not fit in a datagram, and a server may cut it to no record at all. Asked again over TCP, which takes it
+                // whole: a list cut short would pass for what the server answered, and the resolvers would be compared on it.
+                return (buffer[2] & 0x02) != 0 ? await QueryTcpAsync(query, server, code, token) : Parse(buffer, n, code);
             }
+        }
+
+        // The same question over TCP (RFC 1035 4.2.2): each message after its length on two bytes.
+        private static async Task<Reply> QueryTcpAsync(byte[] query, IPAddress server, ushort code, CancellationToken token)
+        {
+            using var tcp = new TcpClient(server.AddressFamily);
+            await tcp.ConnectAsync(server, Port, token);
+            var stream = tcp.GetStream();
+            await stream.WriteAsync(new byte[] { (byte)(query.Length >> 8), (byte)query.Length }.Concat(query).ToArray(), token);
+            var size = new byte[2];
+            await stream.ReadExactlyAsync(size, token);
+            var reply = new byte[size[0] << 8 | size[1]];
+            await stream.ReadExactlyAsync(reply, token);
+            if (reply.Length < 12 || reply[0] != query[0] || reply[1] != query[1]) throw new IOException("the reply over TCP is not the one asked for");
+            return Parse(reply, reply.Length, code);
         }
 
         internal static byte[] BuildQuery(byte[] id, string name, ushort type)

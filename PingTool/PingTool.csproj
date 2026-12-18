@@ -605,8 +605,9 @@
          1.21.527 = performance: the CSV export (PIN599.34) and the comparison of two periods (PIN599.103) are written and built on another thread, the window answers meanwhile;
          1.21.528 = privacy: a target no longer listed gets a pseudonym of its own when the targets are hidden (PIN599.19); an IPv6 address followed by a colon is hidden (PIN599.84); access_token, client_secret, JSON and quoted values are taken out of the crash log (PIN599.20), and so is a token alone before "@" in an address (PIN599.86); a preview whose write fails is still removed (PIN599.123);
          1.21.529 = realism: an address of 100.64.0.0/10 (carrier-grade NAT) is masked as shared-ip-N, not as a public address (PIN599.85);
-         1.21.530 = recovery: a log whose last line was cut by a crash is read without that line, instead of being refused (PIN599.82) -->
-    <Version>1.21.530</Version>
+         1.21.530 = recovery: a log whose last line was cut by a crash is read without that line, instead of being refused (PIN599.82);
+         1.21.531 = reliability: at closing each log is written on its own, a blocked old folder no longer eats the time of the current log (PIN599.11); an alert whose delivery failed for a reason that may pass is kept first in line and tried again for up to an hour (PIN599.15); a DNS reply cut short is asked again over TCP (PIN599.125); a scheduled measurement runs on battery and is not stopped after 72 h (PIN599.26); a target is a witness of an outage only if it was measured at that moment, not in the same hour (PIN599.137) -->
+    <Version>1.21.531</Version>
   </PropertyGroup>
 
   <ItemGroup>

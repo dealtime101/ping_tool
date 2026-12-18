@@ -108,10 +108,12 @@ namespace PingTool
             }
 
             string report = Path.Combine(dir, "pingtool-{date}.html");
-            string command = ScheduledMeasure.BuildCommand(Application.ExecutablePath, TimeSpan.FromHours((double)hours.Value), report,
+            var duration = TimeSpan.FromHours((double)hours.Value);
+            string command = ScheduledMeasure.BuildCommand(Application.ExecutablePath, duration, report,
                 profile.SelectedIndex > 0 ? (string)profile.SelectedItem! : null, send.Checked);
             var chosen = Enumerable.Range(0, 7).Where(d => days[d].Checked).Select(d => (DayOfWeek)d).ToList();
-            var args = ScheduledMeasure.CreateArguments(name.Text, command, time.Value.TimeOfDay, chosen, out string error);
+            string xmlPath = Path.Combine(Path.GetTempPath(), "pingtool-task-" + Guid.NewGuid().ToString("N") + ".xml");
+            var args = ScheduledMeasure.CreateArguments(name.Text, command, time.Value.TimeOfDay, chosen, duration, xmlPath, out string xml, out string error);
             if (args is null) { MessageBox.Show(this, error, "PingTool"); return; }
             int between = ScheduledMeasure.HoursBetweenStarts(chosen);
             if (hours.Value >= between)
@@ -126,7 +128,19 @@ namespace PingTool
             UseWaitCursor = true;
             bool ok;
             string text;
-            try { (ok, text) = await Task.Run(() => ScheduledMeasure.Run(args)); }
+            try
+            {
+                (ok, text) = await Task.Run(() =>
+                {
+                    try
+                    {
+                        File.WriteAllText(xmlPath, xml, System.Text.Encoding.Unicode);   // UTF-16, as the definition says
+                        return ScheduledMeasure.Run(args);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (false, ex.Message); }
+                    finally { try { File.Delete(xmlPath); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
+                });
+            }
             finally
             {
                 creating = false;

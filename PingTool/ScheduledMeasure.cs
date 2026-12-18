@@ -54,10 +54,15 @@ namespace PingTool
             return 168;
         }
 
-        // The arguments of `schtasks /Create`, one per item (no shell quoting to get wrong): the days are the ones ticked, every day being a
-        // daily task. Null with the reason when the task cannot be made as asked.
-        public static List<string>? CreateArguments(string name, string command, TimeSpan startTime, IReadOnlyCollection<DayOfWeek> days, out string error)
+        // The arguments of `schtasks /Create`, one per item (no shell quoting to get wrong), and the definition of the task (`xml`, to be
+        // written to `xmlPath` in UTF-16 before they are run). The plain switches of schtasks leave the defaults of the Task Scheduler: no
+        // start on battery, a stop when the laptop leaves the mains, a stop after 72 h. A definition says otherwise: a campaign of the night
+        // runs on a laptop that is not plugged in, and lasts as long as asked (an hour more as a margin; the run ends by itself).
+        // The days are the ones ticked, every day being a daily task. Null with the reason when the task cannot be made as asked.
+        public static List<string>? CreateArguments(string name, string command, TimeSpan startTime, IReadOnlyCollection<DayOfWeek> days, TimeSpan duration,
+            string xmlPath, out string xml, out string error)
         {
+            xml = "";
             error = "";
             if (!TryName(name, out string taskName, out error)) return null;
             if (days.Count == 0) { error = "Tick at least one day."; return null; }
@@ -67,13 +72,33 @@ namespace PingTool
                 return null;
             }
 
-            var args = new List<string> { "/Create", "/TN", Folder + "\\" + taskName, "/TR", command, "/F" };
-            string[] codes = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
-            args.Add("/SC");
-            if (days.Distinct().Count() == 7) args.Add("DAILY");
-            else args.AddRange(new[] { "WEEKLY", "/D", string.Join(",", days.Distinct().OrderBy(d => ((int)d + 6) % 7).Select(d => codes[(int)d])) });   // Monday first
-            args.AddRange(new[] { "/ST", startTime.ToString(@"hh\:mm", CultureInfo.InvariantCulture) });
-            return args;
+            xml = TaskXml(command, startTime, days, duration);
+            return new List<string> { "/Create", "/TN", Folder + "\\" + taskName, "/XML", xmlPath, "/F" };
+        }
+
+        // The definition, for the user who creates it, when that user is logged on (no password is stored), as the plain switches made it.
+        internal static string TaskXml(string command, TimeSpan startTime, IReadOnlyCollection<DayOfWeek> days, TimeSpan duration)
+        {
+            System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+            System.Xml.Linq.XElement E(string name, params object[] content) => new(ns + name, content);
+            int close = command.IndexOf('"', 1);   // BuildCommand puts the program first, in quotes
+            string program = command[1..close], arguments = command[(close + 1)..].TrimStart();
+
+            object schedule = days.Distinct().Count() == 7
+                ? E("ScheduleByDay", E("DaysInterval", 1))
+                : E("ScheduleByWeek", E("DaysOfWeek", days.Distinct().OrderBy(d => d).Select(d => E(d.ToString()))), E("WeeksInterval", 1));
+            var task = E("Task", new System.Xml.Linq.XAttribute("version", "1.2"),
+                E("Triggers", E("CalendarTrigger",
+                    E("StartBoundary", DateTime.Today.Add(startTime).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)), schedule)),
+                E("Principals", E("Principal", new System.Xml.Linq.XAttribute("id", "Author"), E("LogonType", "InteractiveToken"), E("RunLevel", "LeastPrivilege"))),
+                E("Settings",
+                    E("MultipleInstancesPolicy", "IgnoreNew"),
+                    E("DisallowStartIfOnBatteries", false),
+                    E("StopIfGoingOnBatteries", false),
+                    E("ExecutionTimeLimit", "PT" + ((long)Math.Ceiling(duration.TotalMinutes) + 60).ToString(CultureInfo.InvariantCulture) + "M"),
+                    E("Enabled", true)),
+                E("Actions", new System.Xml.Linq.XAttribute("Context", "Author"), E("Exec", E("Command", program), E("Arguments", arguments))));
+            return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" + task;
         }
 
         // Runs schtasks; the text it answers (or why it could not run) and whether it worked.
