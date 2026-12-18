@@ -53,19 +53,23 @@ namespace PingTool
             var timeline = new Button { Text = Loc.T("ui.lv.timeline"), Location = new Point(12, 176), Size = new Size(170, 28), UseVisualStyleBackColor = true };
             var incidents = new Button { Text = Loc.T("ui.lv.incidents"), Location = new Point(190, 176), Size = new Size(170, 28), UseVisualStyleBackColor = true };
             var report = new Button { Text = Loc.T("ui.lv.report"), Location = new Point(368, 176), Size = new Size(180, 28), UseVisualStyleBackColor = true };
-            var compare = new Button { Text = Loc.T("ui.lv.compare"), Location = new Point(12, 212), Size = new Size(240, 28), UseVisualStyleBackColor = true };
+            var compare = new Button { Text = Loc.T("ui.lv.compare"), Location = new Point(12, 212), Size = new Size(220, 28), UseVisualStyleBackColor = true };
+            var comparePc = new Button { Text = Loc.T("ui.lv.comparepc"), Location = new Point(240, 212), Size = new Size(210, 28), UseVisualStyleBackColor = true };
             var close = new Button { Text = Loc.T("ui.lv.close"), DialogResult = DialogResult.Cancel, Location = new Point(458, 212), Size = new Size(90, 28), UseVisualStyleBackColor = true };
             CancelButton = close;
 
-            compare.Click += async (_, _) =>
+            async Task Compare(bool otherPc)
             {
                 // All but Close: the other log is read in the background, and a dialog opened meanwhile would have the next one of the
                 // comparison (or its error) come up over it.
-                var busy = new[] { timeline, incidents, report, compare };
+                var busy = new[] { timeline, incidents, report, compare, comparePc };
                 foreach (var b in busy) b.Enabled = false;
-                try { await CompareWith(entries, sources); }
+                try { await CompareWith(entries, sources, otherPc); }
                 finally { foreach (var b in busy) b.Enabled = true; }
-            };
+            }
+
+            compare.Click += async (_, _) => await Compare(otherPc: false);
+            comparePc.Click += async (_, _) => await Compare(otherPc: true);
 
             timeline.Click += (_, _) =>
             {
@@ -81,14 +85,15 @@ namespace PingTool
             };
             report.Click += (_, _) => SaveReport(entries);
 
-            Controls.AddRange(new Control[] { info, timeline, incidents, report, compare, close });
+            Controls.AddRange(new Control[] { info, timeline, incidents, report, compare, comparePc, close });
             DpiScale.ScaleWindow(this);
             ActiveControl = timeline;  // a text box that gets the focus first opens with its whole text selected
         }
 
         // Two periods side by side: this log and another one the person picks (a night before and a night after a new router, a cable, a
         // provider). The page opens in the browser like the report; see PeriodComparison for what it says and what it warns about.
-        private async Task CompareWith(List<LogEntry> entries, string sources)
+        // otherPc: the other log is that of another PC over the same period (see PcComparison), not another period.
+        private async Task CompareWith(List<LogEntry> entries, string sources, bool otherPc)
         {
             using var open = new OpenFileDialog { Filter = Loc.T("ui.dlg.logfilter"), Multiselect = true, Title = Loc.T("ui.lv.othertitle", sources) };
             if (open.ShowDialog(this) != DialogResult.OK) return;
@@ -104,6 +109,17 @@ namespace PingTool
                 if (other is null || otherEntries is null) { ShowError(error ?? Loc.T("ui.lv.otherfail")); return; }
 
                 string otherName = paths.Length == 1 ? Path.GetFileName(paths[0]) : Loc.T("ui.logfiles", paths.Length);
+                if (otherPc)
+                {
+                    var (mine, theirs) = await Task.Run(() => (new PcLog(replay, entries), new PcLog(other, otherEntries)));
+                    if (IsDisposed) return;
+                    if (PcComparison.SharedHosts(mine, theirs).Count == 0) { ShowError(Loc.T("ui.pw.noshared")); return; }
+                    Cursor = Cursors.Default;
+                    using var dialog = new ComparePcsForm(mine, sources, theirs, otherName);
+                    dialog.ShowDialog(this);
+                    return;
+                }
+
                 // The order, the part of each log to take, the targets to pair by hand, the mask: asked together (ComparePeriodsForm).
                 using var ask = new ComparePeriodsForm(sources, replay.From, replay.To, replay.Sessions.Keys.ToList(), otherName, other.From, other.To, other.Sessions.Keys.ToList());
                 if (ask.ShowDialog(this) != DialogResult.OK || ask.Result is not { } choice) return;
