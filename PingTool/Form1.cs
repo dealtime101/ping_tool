@@ -432,6 +432,7 @@ namespace PingTool
             numDownAfter.Value = Math.Clamp(settings.DownAfter, (int)numDownAfter.Minimum, (int)numDownAfter.Maximum);
             chkAlert.Checked = settings.Alert;
             chkSaveLog.Checked = settings.SaveLog;
+            if (settings.LogFolder.Length == 0) AutoLog.BringFromRoaming();
             toolTip.SetToolTip(chkSaveLog, Loc.T("ui.tip.savelog", settings.LogFolder.Length > 0 ? settings.LogFolder : AutoLog.DefaultFolder));
             chkCompact.Checked = settings.Compact;
             RefreshProfileList();

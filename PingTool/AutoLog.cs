@@ -88,8 +88,34 @@ namespace PingTool
             catch (Exception ex) when (IsFileFailure(ex)) { note = ex.Message; return false; }
         }
 
-        public static string DefaultFolder => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PingTool", "logs");
+        // The local profile, not the roaming one (the default until 1.21.535): the logs are about this machine and grow every day, and a
+        // roaming profile is copied over the network each time a session opens and closes.
+        public static string DefaultFolder => In(Environment.SpecialFolder.LocalApplicationData);
+
+        private static string In(Environment.SpecialFolder profile) => Path.Combine(Environment.GetFolderPath(profile), "PingTool", "logs");
+
+        // Brings the logs of the old default folder into the new one, so that they are all found in the same place.
+        public static void BringFromRoaming() => MoveLogs(In(Environment.SpecialFolder.ApplicationData), DefaultFolder);
+
+        // The daily files only: the "reports" folder beside them stays, because the tasks already made in the Task Scheduler write there by
+        // its full path. A file that cannot be moved (open elsewhere, or one of that name is there already) stays too, and nothing is
+        // overwritten; the next start tries again.
+        internal static void MoveLogs(string from, string to)
+        {
+            try
+            {
+                if (!Directory.Exists(from)) return;
+                var files = Directory.GetFiles(from, "PingTool-*.csv");
+                if (files.Length == 0) return;
+                Directory.CreateDirectory(to);
+                foreach (string file in files)
+                {
+                    try { File.Move(file, Path.Combine(to, Path.GetFileName(file))); }
+                    catch (Exception ex) when (IsFileFailure(ex)) { }
+                }
+            }
+            catch (Exception ex) when (IsFileFailure(ex)) { }   // the logs stay where they are; the new ones go to the new folder
+        }
 
         public int Pending { get { lock (queue) return pending.Count; } }
 

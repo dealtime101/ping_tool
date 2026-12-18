@@ -55,7 +55,7 @@ namespace PingTool
         public int WindowHeight { get; set; }
 
         // "Save log to disk": every ping appended to a daily CSV per host (see AutoLog), in this
-        // folder; blank = %APPDATA%\PingTool\logs. The folder is edited in settings.json.
+        // folder; blank = %LOCALAPPDATA%\PingTool\logs. The folder is edited in settings.json.
         public bool SaveLog { get; set; }
 
         // Webhook addresses (Slack, Discord, ntfy, Teams, or any URL that accepts a JSON POST) that receive each
