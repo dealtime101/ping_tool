@@ -186,11 +186,13 @@ namespace PingTool
             markItem.Click += (_, _) => MarkEvent();
             var scheduleItem = hostMenu.Items.Add(Loc.T("ui.menu.schedule"));
             scheduleItem.Click += (_, _) => ScheduleMeasurement();
+            var loadItem = hostMenu.Items.Add(Loc.T("ui.menu.load"));
+            loadItem.Click += (_, _) => TestUnderLoad();
             // The host entries need a host; the note does not (it can apply to every target), but only a run has a session to keep it in;
-            // scheduling needs neither.
+            // scheduling and the test under load need neither.
             hostMenu.Opening += (_, e) =>
             {
-                foreach (ToolStripItem item in hostMenu.Items) item.Enabled = selected is not null || item == markItem || item == scheduleItem;
+                foreach (ToolStripItem item in hostMenu.Items) item.Enabled = selected is not null || item == markItem || item == scheduleItem || item == loadItem;
                 markItem.Enabled = isRunning;
             };
             lstHosts.ContextMenuStrip = hostMenu;
@@ -421,7 +423,7 @@ namespace PingTool
             numLoss.Value = Math.Clamp(settings.DegradedLossPercent, (int)numLoss.Minimum, (int)numLoss.Maximum);
             numMos.Value = (decimal)Limits.ClampMos(settings.DegradedMos);
             maintenance = settings.GetMaintenance();
-            incidents.PlannedWhen = maintenance.IsActive;
+            incidents.PlannedWhen = IsExpected;
             // The box turns the grouping on or off; the length of the window is the one of settings.json (10 s when it was never set).
             groupSeconds = settings.AlertGroupSeconds > 0 ? settings.AlertGroupSeconds : DefaultGroupSeconds;
             chkGroup.Checked = settings.AlertGroupSeconds > 0 && !settings.AlertGroupOff;
@@ -1302,7 +1304,7 @@ namespace PingTool
             if (change != HostChange.None) UpdateIncidentButton();
             // In a maintenance window the incident is recorded (marked planned) but nobody is told, until it ends (see Due). The windows are
             // those read from settings.json when PingTool started.
-            var due = session.Due(maintenance.IsActive(DateTimeOffset.Now));
+            var due = session.Due(IsExpected(DateTimeOffset.Now));
             // The outage the host just came back from, already closed by Observe above.
             TimeSpan? outage = due == HostChange.Up
                 ? incidents.Incidents.LastOrDefault(i => i.Host == session.Address && i.Kind == IncidentKind.Outage)?.Duration(DateTimeOffset.Now)
@@ -1506,6 +1508,30 @@ namespace PingTool
             var hosts = note.Target is null ? sessions.Select(s => s.Address) : new[] { note.Target };
             foreach (string host in hosts.Distinct(TargetKey.Comparer))
                 autoLog.Add(new LogEntry(note.Time, host, PingLog.NoteStatus, null, note.ToRemark()));
+        }
+
+        // While the line is filled on purpose, and a little after (the pings of that time are still in the window of the monitors).
+        private (DateTimeOffset From, DateTimeOffset? To)? loadTest;
+        private static readonly TimeSpan AfterLoad = TimeSpan.FromSeconds(15);
+
+        // Times when a fault is expected: nobody is told, and the incident is marked planned.
+        private bool IsExpected(DateTimeOffset time) =>
+            maintenance.IsActive(time) || loadTest is { } t && time >= t.From && (t.To is null || time <= t.To + AfterLoad);
+
+        private void TestUnderLoad()
+        {
+            using var dialog = new LoadTestForm(MarkLoad);
+            dialog.ShowDialog(this);
+        }
+
+        // On the timeline and in the report, so that what the test did to the measures is not taken for a fault of the line.
+        private void MarkLoad(bool begins)
+        {
+            var now = DateTimeOffset.Now;
+            loadTest = begins ? (now, null) : (loadTest?.From ?? now, now);
+            if (!isRunning || NetworkEvent.FromNote(Loc.T(begins ? "lt.mark.start" : "lt.mark.end"), now, null) is not { } note) return;
+            networkEvents.Add(note);
+            KeepNote(note);
         }
 
         private void TraceSelected()
