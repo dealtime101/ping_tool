@@ -104,7 +104,8 @@ namespace PingTool
         // Runs schtasks; the text it answers (or why it could not run) and whether it worked.
         public static (bool Ok, string Text) Run(IReadOnlyList<string> arguments)
         {
-            var info = new ProcessStartInfo("schtasks.exe") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+            // By its full path: by its name alone, Windows takes one that stands next to PingTool.exe (a Downloads folder) before its own.
+            var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe")) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
             foreach (string a in arguments) info.ArgumentList.Add(a);
             try
             {
