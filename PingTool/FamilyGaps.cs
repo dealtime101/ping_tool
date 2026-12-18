@@ -14,27 +14,27 @@ namespace PingTool
         public static TimeSpan ShortestFor(int intervalMs, int timeoutMs) => TimeSpan.FromMilliseconds(2.0 * (intervalMs + timeoutMs));
 
         // shortest: see ShortestFor. The log files do not record the interval nor the timeout: the default ones then.
-        public static List<string> For(IEnumerable<string> addresses, IReadOnlyList<Incident> incidents, DateTimeOffset end, TimeSpan shortest)
+        public static List<string> For(IEnumerable<HostReport> hosts, IReadOnlyList<Incident> incidents, DateTimeOffset end, TimeSpan shortest)
         {
             // The services that are probed on both families: the key is the name (case does not matter), the kind and the port.
-            var services = new Dictionary<(string Host, ProbeKind Kind, int Port), (string? V4, string? V6)>();
-            foreach (string address in addresses)
+            var services = new Dictionary<(string Host, ProbeKind Kind, int Port), (HostReport? V4, HostReport? V6)>();
+            foreach (var x in hosts)
             {
-                if (!ProbeTarget.TryParse(address, out var t, out _) || t.Family == 0) continue;
+                if (!ProbeTarget.TryParse(x.Address, out var t, out _) || t.Family == 0) continue;
                 var key = (t.Host.ToLowerInvariant(), t.Kind, t.Port);
                 services.TryGetValue(key, out var pair);
-                services[key] = t.Family == 4 ? (address, pair.V6) : (pair.V4, address);
+                services[key] = t.Family == 4 ? (x, pair.V6) : (pair.V4, x);
             }
 
             var found = new List<(string Text, TimeSpan Length)>();
             foreach (var ((host, kind, port), (v4, v6)) in services.OrderBy(s => s.Key.Host, StringComparer.Ordinal))
             {
                 if (v4 is null || v6 is null) continue;
-                var down4 = Merge(OutagesOf(v4, incidents, end));
-                var down6 = Merge(OutagesOf(v6, incidents, end));
+                var down4 = Merge(OutagesOf(v4.Address, incidents, end));
+                var down6 = Merge(OutagesOf(v6.Address, incidents, end));
                 string name = kind == ProbeKind.Tcp ? $"{host}:{port.ToString(CultureInfo.InvariantCulture)}" : host;
-                var gaps = Subtract(down6, down4, shortest).Select(g => (Failed: "IPv6", Answered: "IPv4", Gap: g))
-                    .Concat(Subtract(down4, down6, shortest).Select(g => (Failed: "IPv4", Answered: "IPv6", Gap: g)));
+                var gaps = Answering(Subtract(down6, down4, TimeSpan.Zero), v4, shortest).Select(g => (Failed: "IPv6", Answered: "IPv4", Gap: g))
+                    .Concat(Answering(Subtract(down4, down6, TimeSpan.Zero), v6, shortest).Select(g => (Failed: "IPv4", Answered: "IPv6", Gap: g)));
                 foreach (var g in gaps.OrderBy(g => g.Gap.From)) found.Add((Line(name, g.Failed, g.Answered, g.Gap), g.Gap.To - g.Gap.From));
             }
 
@@ -47,6 +47,20 @@ namespace PingTool
         private static string Line(string name, string failed, string answered, (DateTimeOffset From, DateTimeOffset To) gap) =>
             Loc.T("fg.line", name, answered, gap.From.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
                 gap.To.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), IncidentLog.FormatDuration(gap.To - gap.From), failed);
+
+        // No outage of the other family is not a proof that it answered: it may have been added later, or come from a log that does not
+        // cover that time. Only the hours in which it has replies are kept (all of them when the hours were not recorded).
+        // ponytail: an hour with replies counts whole; a target added at 10:40 vouches for 10:00-10:40. Timed samples if that matters.
+        private static List<(DateTimeOffset From, DateTimeOffset To)> Answering(List<(DateTimeOffset From, DateTimeOffset To)> gaps, HostReport other, TimeSpan shortest)
+        {
+            if (other.Hours is null) return gaps.Where(g => g.To - g.From >= shortest).ToList();
+            var answered = Merge(other.Hours.Where(h => h.Sent > h.Lost).Select(h =>
+            {
+                var from = new DateTimeOffset(h.Hour, h.Offset ?? TimeZoneInfo.Local.GetUtcOffset(h.Hour));
+                return (From: from, To: from.AddHours(1));
+            }).ToList());
+            return Subtract(gaps, Subtract(gaps, answered, TimeSpan.Zero), shortest);   // what is in both
+        }
 
         private static List<(DateTimeOffset From, DateTimeOffset To)> OutagesOf(string address, IReadOnlyList<Incident> incidents, DateTimeOffset end) =>
             incidents.Where(i => i.Kind == IncidentKind.Outage && TargetKey.Same(i.Host, address))
