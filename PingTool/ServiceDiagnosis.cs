@@ -59,11 +59,13 @@ namespace PingTool
         private static bool Same(IPAddress a, IPAddress b) =>
             (a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a).Equals(b.IsIPv4MappedToIPv6 ? b.MapToIPv4() : b);
 
-        // The state of one kind of probe of the service: down when every one is, slow when the ones that answer are slow, up otherwise;
-        // null when there is none of that kind.
-        private static HostState? State(IEnumerable<Target> targets, ProbeKind kind) => Worst(targets.Where(t => t.Kind == kind).ToList());
+        // The state of one kind of probe of the service (see Combined); null when there is none of that kind.
+        private static HostState? State(IEnumerable<Target> targets, ProbeKind kind) => Combined(targets.Where(t => t.Kind == kind).ToList());
 
-        private static HostState? Worst(List<Target> list)
+        // The state of a group of targets of one service, as the service is seen: down only when every one is, slow when all the ones
+        // that answer are slow, up when one answers well. Not the worst of them: one port down among others that answer is not said here.
+        // null for an empty group.
+        private static HostState? Combined(List<Target> list)
         {
             if (list.Count == 0) return null;
             var alive = list.Where(t => t.State != HostState.Down).ToList();
@@ -78,8 +80,8 @@ namespace PingTool
             // Like with like: a port that is closed over IPv4 says nothing about IPv6 when it is a page that answers there.
             foreach (var same in named.Where(t => t.Family != 0).GroupBy(t => (t.Kind, t.Port)))
             {
-                var v4 = Worst(same.Where(t => t.Family == 4).ToList());
-                var v6 = Worst(same.Where(t => t.Family == 6).ToList());
+                var v4 = Combined(same.Where(t => t.Family == 4).ToList());
+                var v6 = Combined(same.Where(t => t.Family == 6).ToList());
                 if (v4 is null || v6 is null || v4 == v6 || (v4 != HostState.Up && v6 != HostState.Up)) continue;
                 string weak = v6 == HostState.Up ? "IPv4" : "IPv6", strong = weak == "IPv4" ? "IPv6" : "IPv4";
                 string how = Loc.T((weak == "IPv4" ? v4 : v6) == HostState.Down ? "sv.family.fails" : "sv.family.slow");
@@ -90,7 +92,7 @@ namespace PingTool
             var ping = State(named, ProbeKind.Icmp);
             var tcp = State(named, ProbeKind.Tcp);
             var web = State(named, ProbeKind.Http);
-            var direct = Worst(byAddress);
+            var direct = Combined(byAddress);
 
             int kinds = new[] { dns, ping, tcp, web }.Count(s => s is not null);
             if (kinds < 2 && !(dns is not null && direct is not null)) return null;
@@ -116,10 +118,10 @@ namespace PingTool
                 var pages = named.Where(t => t.Kind == ProbeKind.Http).ToList();
                 var sameHost = named.Where(t => t.Kind == ProbeKind.Tcp && pages.Any(p => p.Host.Equals(t.Host, StringComparison.OrdinalIgnoreCase))).ToList();
                 var ports = sameHost.Where(t => pages.Any(p => p.Port == t.Port && p.Host.Equals(t.Host, StringComparison.OrdinalIgnoreCase))).ToList();
-                var port = Worst(ports);
+                var port = Combined(ports);
                 if (port is not null and not HostState.Down) return Loc.T("sv.web.port", name);
                 if (ping is not null and not HostState.Down) return port is null ? Loc.T("sv.web.ping", name) : Loc.T("sv.port", name, ports[0].Port);
-                if (Worst(sameHost) is not null and not HostState.Down) return Loc.T("sv.web.host", name);
+                if (Combined(sameHost) is not null and not HostState.Down) return Loc.T("sv.web.host", name);
             }
 
             if (web == HostState.Degraded && (tcp == HostState.Up || ping == HostState.Up))

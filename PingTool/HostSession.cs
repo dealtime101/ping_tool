@@ -135,8 +135,8 @@ namespace PingTool
         }
 
         // The route to this host while it was healthy, to compare with the one at an outage.
-        // Captured once per run, at the first reply.
-        public PathCapture? BaselinePath { get; set; }
+        // Captured once per run, at the first reply. Written only by PublishBaseline (which checks the trace is of this run) and Reset.
+        public PathCapture? BaselinePath { get; private set; }
         public bool BaselineRequested { get; set; }
 
         // An outage that was declared before the address of the host was known: the route cannot be traced without it, so the capture waits
