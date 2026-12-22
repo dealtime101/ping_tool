@@ -44,6 +44,8 @@ namespace PingTool
         private WifiTracker wifi = new();
         private readonly WifiHistory wifiHistory = new();   // of the run, like networkEvents: for the timeline and the report
         private readonly TrafficHistory trafficHistory = new();   // read with the Wi-Fi: for the incidents and the report
+        private readonly DnsHistory dnsHistory = new();   // the resolver of this PC, asked at the pace of the Wi-Fi: for the report
+        private bool dnsAsking;   // the questions of the last turn are still waited for (2 s at most each)
         private bool wifiReading;   // a reading is under way (it runs off the window's thread): not a second one on top of it
         // Alerts also go to the webhooks of settings.json, in the background (see WebhookSender); null when none.
         private WebhookSender? webhooks;
@@ -119,7 +121,7 @@ namespace PingTool
             // The system says "something changed" several times for one real change (address, then availability, then
             // the gateway): a short wait lets them settle, and only then the cards are compared with what they were.
             networkTimer.Tick += (_, _) => ReadNetworkChange();
-            wifiTimer.Tick += (_, _) => PollWifi();
+            wifiTimer.Tick += (_, _) => { PollWifi(); PollDns(); };
             System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
             System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
 
@@ -990,8 +992,10 @@ namespace PingTool
                 wifi = new WifiTracker();
                 wifiHistory.Clear();
                 trafficHistory.Clear();
+                dnsHistory.Clear();
                 wifiTimer.Start();
                 PollWifi();
+                PollDns();
                 incidents.Clear();
                 UpdateIncidentButton();
                 foreach (ListViewItem item in lstHosts.Items) RenderRow(item);
@@ -1375,7 +1379,7 @@ namespace PingTool
                     s.Stats.LossPercent, s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
                     s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures(), s.Stats.First, s.Stats.LastAt, s.LargestPacket)).ToList(),
                 Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
-                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples, Traffic: trafficHistory.Samples);
+                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples, Traffic: trafficHistory.Samples, Dns: dnsHistory.Samples);
 
             // The pings of the same moment as the figures above (a copy): the monitoring goes on behind the boxes that follow, and the
             // archive would hold pings, even a whole outage, that its report does not count.
@@ -1862,6 +1866,23 @@ namespace PingTool
 
         // The reading runs off the window's thread (Windows may take a moment to answer); its sentences are added here, to the same list as
         // the changes of address and gateway.
+        // Each question has a limit of its own (2 s): nothing to cancel at Stop, an answer that comes after it is dropped.
+        private async void PollDns()
+        {
+            if (dnsAsking || !isRunning || closing) return;
+
+            dnsAsking = true;
+            var history = dnsHistory;
+            var started = runStart;
+            try
+            {
+                var found = await Task.Run(() => history.ProbeAsync(CancellationToken.None));
+                if (isRunning && runStart == started) history.Add(found);
+            }
+            catch (Exception ex) when (ex is System.Net.NetworkInformation.NetworkInformationException or InvalidOperationException) { }   // no card readable now: next turn
+            finally { dnsAsking = false; }
+        }
+
         private void PollWifi()
         {
             if (wifiReading || !isRunning || closing) return;

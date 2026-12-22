@@ -48,7 +48,9 @@ namespace PingTool
         // The readings of the Wi-Fi signal during the period (null = none kept). The report shows the curve, never the names in them.
         IReadOnlyList<WifiSample>? Wifi = null,
         // What this PC received and sent during the period (null = not read): no address and no name of a card in them.
-        IReadOnlyList<TrafficSample>? Traffic = null);
+        IReadOnlyList<TrafficSample>? Traffic = null,
+        // The times of the resolver of this PC during the period (null = not measured): no address of a resolver in them.
+        IReadOnlyList<DnsSample>? Dns = null);
 
     // A self-contained diagnostic report: ONE html file, no script, no external resource, graphs
     // drawn as inline SVG. Meant to be sent to an ISP or an IT team who do not have PingTool.
@@ -216,6 +218,13 @@ namespace PingTool
                 if (busy.Count > 0)
                     h.AppendLine("<ul>" + string.Concat(busy.Select(x => $"<li>{WhoHost(x.i.Host)}, {E(T(x.i.Start))}: {E(x.f!.Describe(c))}</li>")) + "</ul>");
                 h.AppendLine(c, $"<p><small>{L("tf.note")}</small></p>");
+            }
+
+            if (d.Dns is not null && DnsFigures.Over(d.Dns, d.RunStart, end) is { } dns)
+            {
+                h.AppendLine(c, $"<h2>{L("dn.title")}</h2>");
+                h.AppendLine("<ul>" + string.Concat(dns.Describe(c).Select(line => $"<li>{E(line)}</li>")) + "</ul>");
+                h.AppendLine(c, $"<p><small>{L("dn.note")}</small></p>");
             }
 
             // When the cuts happen: one grid per target, a row per day, a column per hour, coloured by the share of lost pings.
