@@ -36,7 +36,8 @@ namespace PingTool
         public const string DefaultDownload = "https://speed.cloudflare.com/__down?bytes={bytes}", DefaultUpload = "https://speed.cloudflare.com/__up";
         public const int Connections = 4, MinPings = 20;
         private const long MaxChunk = 25_000_000;
-        private const double Noticeable = 30, Strong = 100, LossPoints = 2;   // ms added to the median; points of loss added
+        internal const double Noticeable = 30;
+        private const double Strong = 100, LossPoints = 2;   // ms added to the median; points of loss added
 
         internal static TimeSpan PhaseLength = TimeSpan.FromSeconds(10);   // at most; only a test changes it
         private static readonly TimeSpan Every = TimeSpan.FromMilliseconds(100);

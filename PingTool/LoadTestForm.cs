@@ -10,6 +10,7 @@ namespace PingTool
         private static string lastDownload = LoadTest.DefaultDownload, lastUpload = LoadTest.DefaultUpload;
         private static int lastMegabytes = 100;
         internal static RouterSetup? LastRouter { get; private set; }   // the QoS of the router as typed last (null = never said)
+        internal static LoadResult? LastLoad { get; private set; }   // the last test that ended, for the report (see Hypotheses)
 
         private readonly TextBox download, upload, verdict;
         private readonly NumericUpDown volume, limitDown, limitUp;
@@ -105,6 +106,7 @@ namespace PingTool
         {
             double? Rate(NumericUpDown n) => n.Value > 0 ? (double)n.Value : null;
             LastRouter = new RouterSetup((RouterQos)Math.Max(0, qos.SelectedIndex), Rate(limitDown), Rate(limitUp));
+            if (LastLoad is { } load) LastLoad = load with { Router = LastRouter };
             if (phases is not null && running is null) ShowVerdict();
         }
 
@@ -147,6 +149,7 @@ namespace PingTool
                 var (gateway, internet) = await Task.Run(Targets);
                 phases = null;
                 var done = await LoadTest.RunAsync(new LoadOptions(down, up, megabytes * 1_000_000L, gateway, internet), p => Show(p, gateway, internet), loading, stop.Token);
+                LastLoad = new LoadResult(DateTimeOffset.Now, done, LastRouter);
                 if (!IsDisposed)
                 {
                     phases = done;

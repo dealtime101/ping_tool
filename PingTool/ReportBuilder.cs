@@ -52,7 +52,9 @@ namespace PingTool
         // The times of the resolver of this PC during the period (null = not measured): no address of a resolver in them.
         IReadOnlyList<DnsSample>? Dns = null,
         // The reading of the period that heard the most strong access points on the channel of this PC (null = none): counts, no names.
-        (DateTimeOffset Time, WifiNeighbors Seen)? Neighbors = null);
+        (DateTimeOffset Time, WifiNeighbors Seen)? Neighbors = null,
+        // The last test under load, counted when it fell in the period (see Hypotheses).
+        LoadResult? Load = null);
 
     // A self-contained diagnostic report: ONE html file, no script, no external resource, graphs
     // drawn as inline SVG. Meant to be sent to an ISP or an IT team who do not have PingTool.
@@ -170,6 +172,24 @@ namespace PingTool
                 h.AppendLine(c, $"<p>{L("rp.where.few")}</p>");
             else
                 h.AppendLine(c, $"<p class=\"box{(d.Hosts.All(x => x.State == HostState.Up) ? " ok" : "")}\">{E(d.Diagnosis).Replace("\n", "<br />", StringComparison.Ordinal)}</p>");
+
+            // The likely causes, strongest first; those with nothing for them only say what speaks against them.
+            var causes = Hypotheses.For(d, d.Sides ?? FaultSides.For(d), end, c);
+            if (causes.Any(x => x.For.Count + x.Against.Count > 0))
+            {
+                h.AppendLine(c, $"<h2>{L("hy.title")}</h2>");
+                foreach (var x in causes.Where(x => x.Score > 0))
+                {
+                    h.AppendLine(c, $"<p><b>{L("hy." + x.Key)}</b>: {L(x.Level)} ({x.Score.ToString("0.#", c)}/10)</p>");
+                    h.AppendLine("<ul>" + string.Concat(x.For.Select(line => $"<li>{E(line)}</li>")) + string.Concat(x.Against.Select(line => $"<li>{L("hy.against", line)}</li>")) + "</ul>");
+                    h.AppendLine(c, $"<p>{L("hy.try", Loc.T("hy." + x.Key + ".do"))}</p>");
+                }
+
+                var aside = causes.Where(x => x.Score == 0 && x.Against.Count > 0).ToList();
+                if (aside.Count > 0)
+                    h.AppendLine($"<p>{L("hy.aside")}</p><ul>" + string.Concat(aside.Select(x => $"<li><b>{L("hy." + x.Key)}</b>: {E(string.Join(" ", x.Against))}</li>")) + "</ul>");
+                h.AppendLine(c, $"<p><small>{L("hy.note")}</small></p>");
+            }
 
             // A name probed on both IP families (#family=4 and #family=6): when only one of them answered, and for how long.
             var familyGaps = FamilyGaps.For(d.Hosts, d.Incidents, end,
