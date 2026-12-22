@@ -187,7 +187,8 @@ namespace PingTool
         }
 
         // What the phases say, one sentence or two for each direction. A hint: the thresholds are those of a call that starts to suffer.
-        public static string Verdict(IReadOnlyList<LoadPhase> phases, CultureInfo c)
+        // router: what the person read in the settings of the router (null = nothing said); it adds what that setting explains.
+        public static string Verdict(IReadOnlyList<LoadPhase> phases, CultureInfo c, RouterSetup? router = null)
         {
             var idle = phases.First(p => p.Kind == LoadKind.Idle);
             var lines = new List<string>();
@@ -208,10 +209,48 @@ namespace PingTool
                 // The router seen through the same card: late too, the wait begins before it.
                 if (level != "lt.v.good" && rise >= Noticeable && idle.Gateway?.Median is double near && p.Gateway?.Median is double far)
                     text += " " + Loc.T(far - near >= Math.Min(rise, 1000) / 2 ? "lt.v.local" : "lt.v.line");
+                if (router?.Explain(p.Kind == LoadKind.Download ? router.DownMbps : router.UpMbps, p.Mbps, rise >= Noticeable, c) is { } said) text += " " + said;
                 lines.Add(text);
             }
 
             return string.Join("\n", lines);
+        }
+    }
+
+    // The QoS of the router as the person reads it in its settings: PingTool never connects to the router and changes nothing in it
+    // (no common interface across makes and models, and it would take the router's password). From NetworkAnalyzer.
+    internal enum RouterQos { Unknown, Off, Priority, Limit, Sqm }
+
+    // DownMbps, UpMbps: the rates typed in the router for the line (null = none); they count with Limit and Sqm only.
+    internal sealed record RouterSetup(RouterQos Qos, double? DownMbps, double? UpMbps)
+    {
+        // A limit 10 % over what went through limits nothing; one under 85 % of it costs speed for little; 90 % is the usual advice.
+        private const double NoEffect = 1.1, Exceeded = 1.15, Low = 0.5, Below = 0.85, Advised = 0.9;
+
+        // One direction: limit = the rate typed for it, measured = what the load got through, slowed = the latency rose under the load.
+        public string? Explain(double? limit, double measured, bool slowed, CultureInfo c)
+        {
+            string M(double v) => v.ToString("0.#", c);
+            string advice = M(Advised * measured);
+            if (Qos is RouterQos.Limit or RouterQos.Sqm && limit is double l && l > 0 && measured > 0)
+            {
+                double ratio = l / measured;
+                if (ratio is >= 800 and <= 1200 || ratio is >= 0.0008 and <= 0.0012) return Loc.T("rq.unit", M(l), M(measured));
+                if (measured > Exceeded * l) return Loc.T("rq.exceeded", M(measured), M(l));
+                if (ratio >= NoEffect) return Loc.T(slowed ? "rq.noeffect.slow" : "rq.noeffect", M(l), M(measured), advice);
+                if (ratio < Low) return Loc.T("rq.toolow", M(l), M(measured));
+                if (ratio < Below) return Loc.T("rq.below", M(l), (ratio * 100).ToString("0", c));
+                return slowed ? Loc.T("rq.ok.slow", M(l)) : Loc.T("rq.ok", M(l));
+            }
+
+            if (!slowed) return null;
+            return Qos switch
+            {
+                RouterQos.Off => Loc.T("rq.off", advice),
+                RouterQos.Priority => Loc.T("rq.priority", advice),
+                RouterQos.Unknown => null,
+                _ => Loc.T("rq.nolimit", advice),   // limit or SQM without a rate for this direction
+            };
         }
     }
 }

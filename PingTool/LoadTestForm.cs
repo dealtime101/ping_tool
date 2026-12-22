@@ -9,9 +9,12 @@ namespace PingTool
         // What was typed lasts as long as the program: the next test is most often the same one, after a change in the router.
         private static string lastDownload = LoadTest.DefaultDownload, lastUpload = LoadTest.DefaultUpload;
         private static int lastMegabytes = 100;
+        internal static RouterSetup? LastRouter { get; private set; }   // the QoS of the router as typed last (null = never said)
 
         private readonly TextBox download, upload, verdict;
-        private readonly NumericUpDown volume;
+        private readonly NumericUpDown volume, limitDown, limitUp;
+        private readonly ComboBox qos;
+        private IReadOnlyList<LoadPhase>? phases;   // of the last test that ended: the verdict follows the QoS typed after it
         private readonly ListView list;
         private readonly Button start, close;
         private readonly Action<bool> loading;
@@ -23,7 +26,7 @@ namespace PingTool
         {
             this.loading = loading;
             Text = Loc.T("lt.title");
-            ClientSize = new Size(640, 482);
+            ClientSize = new Size(640, 516);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -60,8 +63,30 @@ namespace PingTool
             };
             Controls.Add(verdict);
 
-            start = new Button { Text = Loc.T("lt.start"), Location = new Point(404, 444), Size = new Size(120, 28), UseVisualStyleBackColor = true };
-            close = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.Cancel, Location = new Point(538, 444), Size = new Size(90, 28), UseVisualStyleBackColor = true };
+            // The QoS of the router, read by the person in its settings: nothing is sent to the router.
+            Controls.Add(Caption("rq.label", 12, 447, 110));
+            qos = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(126, 444), Size = new Size(200, 23), AccessibleName = Loc.T("rq.label") };
+            qos.Items.AddRange(new object[] { Loc.T("rq.t.unknown"), Loc.T("rq.t.off"), Loc.T("rq.t.priority"), Loc.T("rq.t.limit"), Loc.T("rq.t.sqm") });
+            Controls.Add(qos);
+            Controls.Add(Caption("rq.down", 336, 447, 70));
+            limitDown = new NumericUpDown { Maximum = 100_000, DecimalPlaces = 1, Location = new Point(408, 444), Size = new Size(80, 23), AccessibleName = Loc.T("rq.down") };
+            Controls.Add(limitDown);
+            Controls.Add(Caption("rq.up", 498, 447, 50));
+            limitUp = new NumericUpDown { Maximum = 100_000, DecimalPlaces = 1, Location = new Point(548, 444), Size = new Size(80, 23), AccessibleName = Loc.T("rq.up") };
+            Controls.Add(limitUp);
+            var qosHelp = Caption("rq.help", 12, 472, 380, 36);
+            qosHelp.ForeColor = Color.Silver;
+            Controls.Add(qosHelp);
+            qos.SelectedIndex = (int)(LastRouter?.Qos ?? RouterQos.Unknown);
+            limitDown.Value = (decimal)(LastRouter?.DownMbps ?? 0);
+            limitUp.Value = (decimal)(LastRouter?.UpMbps ?? 0);
+            LimitsFollowQos();
+            qos.SelectedIndexChanged += (_, _) => { LimitsFollowQos(); RouterChanged(); };
+            limitDown.ValueChanged += (_, _) => RouterChanged();
+            limitUp.ValueChanged += (_, _) => RouterChanged();
+
+            start = new Button { Text = Loc.T("lt.start"), Location = new Point(404, 478), Size = new Size(120, 28), UseVisualStyleBackColor = true };
+            close = new Button { Text = Loc.T("ui.close"), DialogResult = DialogResult.Cancel, Location = new Point(538, 478), Size = new Size(90, 28), UseVisualStyleBackColor = true };
             CancelButton = close;
             Controls.Add(start);
             Controls.Add(close);
@@ -72,6 +97,19 @@ namespace PingTool
                 else running.Cancel();
             };
         }
+
+        // A rate counts for a limit or SQM only.
+        private void LimitsFollowQos() => limitDown.Enabled = limitUp.Enabled = qos.SelectedIndex is (int)RouterQos.Limit or (int)RouterQos.Sqm;
+
+        private void RouterChanged()
+        {
+            double? Rate(NumericUpDown n) => n.Value > 0 ? (double)n.Value : null;
+            LastRouter = new RouterSetup((RouterQos)Math.Max(0, qos.SelectedIndex), Rate(limitDown), Rate(limitUp));
+            if (phases is not null && running is null) ShowVerdict();
+        }
+
+        private void ShowVerdict() =>
+            verdict.Text = LoadTest.Verdict(phases!, CultureInfo.CurrentCulture, LastRouter).Replace("\n", "\r\n\r\n", StringComparison.Ordinal);
 
         // Closing stops the test first: the window goes once the line is free again, and the end of the load is marked.
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -107,8 +145,13 @@ namespace PingTool
             try
             {
                 var (gateway, internet) = await Task.Run(Targets);
-                var phases = await LoadTest.RunAsync(new LoadOptions(down, up, megabytes * 1_000_000L, gateway, internet), p => Show(p, gateway, internet), loading, stop.Token);
-                if (!IsDisposed) verdict.Text = LoadTest.Verdict(phases, CultureInfo.CurrentCulture).Replace("\n", "\r\n\r\n", StringComparison.Ordinal);
+                phases = null;
+                var done = await LoadTest.RunAsync(new LoadOptions(down, up, megabytes * 1_000_000L, gateway, internet), p => Show(p, gateway, internet), loading, stop.Token);
+                if (!IsDisposed)
+                {
+                    phases = done;
+                    ShowVerdict();
+                }
             }
             catch (OperationCanceledException)
             {

@@ -622,8 +622,9 @@
          1.21.544 = feature: the largest packet that reaches a target, on demand, compared with the MTU of the card and told in the report (PIN599.8);
          1.21.545 = feature: the traffic of this PC on the card of the Internet, under each incident and in the report, from NetworkAnalyzer;
          1.21.546 = feature: the resolver of this PC timed with common and never asked names, against 1.1.1.1, in the report, from NetworkAnalyzer;
-         1.21.547 = feature: the other access points on the Wi-Fi channel of this PC, a crowded channel told in the report, from NetworkAnalyzer -->
-    <Version>1.21.547</Version>
+         1.21.547 = feature: the other access points on the Wi-Fi channel of this PC, a crowded channel told in the report, from NetworkAnalyzer;
+         1.21.548 = feature: the QoS of the router as read by the person, weighed against the test under load, from NetworkAnalyzer -->
+    <Version>1.21.548</Version>
   </PropertyGroup>
 
   <ItemGroup>
