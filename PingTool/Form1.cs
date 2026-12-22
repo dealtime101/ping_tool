@@ -60,7 +60,7 @@ namespace PingTool
         // Everything below the top block: hidden in compact mode.
         private Control[] detailControls = Array.Empty<Control>();
 
-        private static readonly Size FullSize = new(620, 591);
+        private static readonly Size FullSize = new(620, 625);
         // Tall enough for address, big result, Start/Stop and the stats label.
         private static readonly Size CompactSize = new(284, 282);
         private readonly ToolTip toolTip = new();
@@ -105,7 +105,7 @@ namespace PingTool
             {
                 graphLatency, lblInterval, lblTimeout, lblSize, numInterval, numTimeout, numSize,
                 lblSlow, numSlow, lblLoss, numLoss, lblMos, numMos, lblDownAfter, numDownAfter,
-                chkAlert, chkSaveLog, chkGroup, lstHosts, btnAddHost, btnRemoveHost, btnExport, btnIncidents, btnReport, btnTimeline, btnOpenLog, btnImportProfiles, btnExportProfiles, lblProfile, cboProfile, btnSaveProfile, btnDeleteProfile, lblDiagnosis, chkCompare,
+                chkAlert, chkSaveLog, chkGroup, lstHosts, btnAddHost, btnRemoveHost, btnExport, btnIncidents, btnReport, btnTimeline, btnOpenLog, btnImportProfiles, btnExportProfiles, btnNetworkDiagnosis, lblProfile, cboProfile, btnSaveProfile, btnDeleteProfile, lblDiagnosis, chkCompare,
             };
             notifyIcon.DoubleClick += (_, _) => RestoreFromTray();
             ApplyAnchors();
@@ -194,11 +194,13 @@ namespace PingTool
             scheduleItem.Click += (_, _) => ScheduleMeasurement();
             var loadItem = hostMenu.Items.Add(Loc.T("ui.menu.load"));
             loadItem.Click += (_, _) => TestUnderLoad();
+            var diagnosisItem = hostMenu.Items.Add(Loc.T("ui.btn.netdiag").Replace("&", "", StringComparison.Ordinal));
+            diagnosisItem.Click += btnNetworkDiagnosis_Click;
             // The host entries need a host; the note does not (it can apply to every target), but only a run has a session to keep it in;
             // scheduling and the test under load need neither.
             hostMenu.Opening += (_, e) =>
             {
-                foreach (ToolStripItem item in hostMenu.Items) item.Enabled = selected is not null || item == markItem || item == scheduleItem || item == loadItem;
+                foreach (ToolStripItem item in hostMenu.Items) item.Enabled = selected is not null || item == markItem || item == scheduleItem || item == loadItem || item == diagnosisItem;
                 markItem.Enabled = isRunning;
             };
             lstHosts.ContextMenuStrip = hostMenu;
@@ -301,7 +303,7 @@ namespace PingTool
                 (btnAddHost, B | L), (btnRemoveHost, B | R),
                 (btnExport, B | L), (btnIncidents, B | R), (chkCompare, B | L),
                 (btnReport, B | L | R), (btnTimeline, B | L), (btnOpenLog, B | R),
-                (btnImportProfiles, B | L), (btnExportProfiles, B | R),
+                (btnImportProfiles, B | L), (btnExportProfiles, B | R), (btnNetworkDiagnosis, B | L | R),
             };
             foreach (var (control, anchor) in rules) control.Anchor = anchor;
         }
@@ -357,6 +359,7 @@ namespace PingTool
             btnOpenLog.Text = Loc.T("ui.btn.openlog");
             btnImportProfiles.Text = Loc.T("ui.btn.importprof");
             btnExportProfiles.Text = Loc.T("ui.btn.exportprof");
+            btnNetworkDiagnosis.Text = Loc.T("ui.btn.netdiag");
             chkCompact.Text = Loc.T("ui.compact");
             chkCompare.Text = Loc.T("ui.compare");
             lblProfile.Text = Loc.T("ui.profile");
@@ -1361,6 +1364,33 @@ namespace PingTool
             item.SubItems[4].Text = s.Mos is double mos ? mos.ToString("0.0", CultureInfo.CurrentCulture) : "-";
         }
 
+        // Everything the run measured until now, as the report and the network diagnosis read it.
+        private ReportData CurrentData(DateTimeOffset now)
+        {
+            // What the measures were taken with, not what the boxes say now (they are editable again after Stop).
+            var run = runSettings ?? new RunSettings((int)numInterval.Value, (int)numTimeout.Value, (int)numSize.Value, (int)numSlow.Value, (int)numLoss.Value, (int)numDownAfter.Value, (double)numMos.Value);
+            return new ReportData(now, runStart, Environment.MachineName,
+                AppVersion.Display,
+                run.IntervalMs, run.TimeoutMs, run.PacketSize,
+                run.DegradedLatencyMs, run.DegradedLossPercent,
+                sessions.Select(s => new HostReport(s.Address, s.IpText, s.Monitor.State, s.Stats.Sent, s.Stats.Lost,
+                    s.Stats.LossPercent, s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
+                    s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures(), s.Stats.First, s.Stats.LastAt, s.LargestPacket)).ToList(),
+                Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
+                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples, Traffic: trafficHistory.Samples, Dns: dnsHistory.Samples, Neighbors: busiestChannel, Load: LoadTestForm.LastLoad);
+        }
+
+        // The likely causes and the measures behind them, live, without saving a report (from NetworkAnalyzer).
+        private void btnNetworkDiagnosis_Click(object? sender, EventArgs e)
+        {
+            using var dialog = new NetworkDiagnosisForm(() => sessions.Any(s => s.Last is not null) ? CurrentData(DateTimeOffset.Now) : null, owner =>
+            {
+                using var load = new LoadTestForm(MarkLoad);
+                load.ShowDialog(owner);
+            });
+            dialog.ShowDialog(this);
+        }
+
         // A report for someone who does not have PingTool: one self-contained HTML file.
         private async void btnReport_Click(object? sender, EventArgs e)
         {
@@ -1370,18 +1400,7 @@ namespace PingTool
                 return;
             }
 
-            var now = DateTimeOffset.Now;
-            // What the measures were taken with, not what the boxes say now (they are editable again after Stop).
-            var run = runSettings ?? new RunSettings((int)numInterval.Value, (int)numTimeout.Value, (int)numSize.Value, (int)numSlow.Value, (int)numLoss.Value, (int)numDownAfter.Value, (double)numMos.Value);
-            var data = new ReportData(now, runStart, Environment.MachineName,
-                AppVersion.Display,
-                run.IntervalMs, run.TimeoutMs, run.PacketSize,
-                run.DegradedLatencyMs, run.DegradedLossPercent,
-                sessions.Select(s => new HostReport(s.Address, s.IpText, s.Monitor.State, s.Stats.Sent, s.Stats.Lost,
-                    s.Stats.LossPercent, s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
-                    s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures(), s.Stats.First, s.Stats.LastAt, s.LargestPacket)).ToList(),
-                Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
-                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples, Traffic: trafficHistory.Samples, Dns: dnsHistory.Samples, Neighbors: busiestChannel, Load: LoadTestForm.LastLoad);
+            var data = CurrentData(DateTimeOffset.Now);
 
             // The pings of the same moment as the figures above (a copy): the monitoring goes on behind the boxes that follow, and the
             // archive would hold pings, even a whole outage, that its report does not count.

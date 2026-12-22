@@ -624,8 +624,9 @@
          1.21.546 = feature: the resolver of this PC timed with common and never asked names, against 1.1.1.1, in the report, from NetworkAnalyzer;
          1.21.547 = feature: the other access points on the Wi-Fi channel of this PC, a crowded channel told in the report, from NetworkAnalyzer;
          1.21.548 = feature: the QoS of the router as read by the person, weighed against the test under load, from NetworkAnalyzer;
-         1.21.549 = feature: the likely causes in the report, each with a score, what points at it and against it, and what to try, from NetworkAnalyzer -->
-    <Version>1.21.549</Version>
+         1.21.549 = feature: the likely causes in the report, each with a score, what points at it and against it, and what to try, from NetworkAnalyzer;
+         1.21.550 = feature: a Network diagnosis button and window, the likely causes, DNS, traffic and Wi-Fi of this PC live -->
+    <Version>1.21.550</Version>
   </PropertyGroup>
 
   <ItemGroup>

@@ -58,6 +58,7 @@
             btnOpenLog = new Button();
             btnImportProfiles = new Button();
             btnExportProfiles = new Button();
+            btnNetworkDiagnosis = new Button();
             chkCompact = new CheckBox();
             lblState = new Label();
             lblDiagnosis = new Label();
@@ -452,6 +453,16 @@
             btnExportProfiles.UseVisualStyleBackColor = true;
             btnExportProfiles.Click += btnExportProfiles_Click;
             //
+            // btnNetworkDiagnosis
+            //
+            btnNetworkDiagnosis.Location = new Point(300, 590);
+            btnNetworkDiagnosis.Name = "btnNetworkDiagnosis";
+            btnNetworkDiagnosis.Size = new Size(300, 28);
+            btnNetworkDiagnosis.TabIndex = 40;
+            btnNetworkDiagnosis.Text = "Net&work diagnosis...";
+            btnNetworkDiagnosis.UseVisualStyleBackColor = true;
+            btnNetworkDiagnosis.Click += btnNetworkDiagnosis_Click;
+            //
             // chkCompact
             //
             chkCompact.AutoSize = true;
@@ -537,7 +548,7 @@
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.FromArgb(64, 64, 64);
-            ClientSize = new Size(620, 591);
+            ClientSize = new Size(620, 625);
             Controls.Add(chkCompare);
             Controls.Add(lblDiagnosis);
             Controls.Add(lblState);
@@ -547,6 +558,7 @@
             Controls.Add(cboProfile);
             Controls.Add(lblProfile);
             Controls.Add(btnExportProfiles);
+            Controls.Add(btnNetworkDiagnosis);
             Controls.Add(btnImportProfiles);
             Controls.Add(btnOpenLog);
             Controls.Add(btnTimeline);
@@ -623,6 +635,7 @@
         private Button btnOpenLog;
         private Button btnImportProfiles;
         private Button btnExportProfiles;
+        private Button btnNetworkDiagnosis;
         private Label lblProfile;
         private ComboBox cboProfile;
         private Button btnSaveProfile;
