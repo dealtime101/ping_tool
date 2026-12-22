@@ -50,7 +50,9 @@ namespace PingTool
         // What this PC received and sent during the period (null = not read): no address and no name of a card in them.
         IReadOnlyList<TrafficSample>? Traffic = null,
         // The times of the resolver of this PC during the period (null = not measured): no address of a resolver in them.
-        IReadOnlyList<DnsSample>? Dns = null);
+        IReadOnlyList<DnsSample>? Dns = null,
+        // The reading of the period that heard the most strong access points on the channel of this PC (null = none): counts, no names.
+        (DateTimeOffset Time, WifiNeighbors Seen)? Neighbors = null);
 
     // A self-contained diagnostic report: ONE html file, no script, no external resource, graphs
     // drawn as inline SVG. Meant to be sent to an ISP or an IT team who do not have PingTool.
@@ -205,6 +207,7 @@ namespace PingTool
             {
                 h.AppendLine(c, $"<h2>{L("rp.wifi")}</h2>");
                 h.AppendLine(c, $"<p>{WifiSvg(wifi, d, end, c, Loc.T("rp.wifi") + ": " + wifi.Describe(c, T))}<br />{E(EndSentence(wifi.Describe(c, T)))}</p>");
+                if (d.Neighbors is { } heard) h.AppendLine(c, $"<p>{E(Loc.T("wf.neighbors.when", T(heard.Time), heard.Seen.Describe()))}</p>");
                 h.AppendLine(c, $"<p><small>{L("rp.wifi.note", WifiWatch.WeakBelow)}</small></p>");
             }
 

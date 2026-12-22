@@ -44,6 +44,7 @@ namespace PingTool
         private WifiTracker wifi = new();
         private readonly WifiHistory wifiHistory = new();   // of the run, like networkEvents: for the timeline and the report
         private readonly TrafficHistory trafficHistory = new();   // read with the Wi-Fi: for the incidents and the report
+        private (DateTimeOffset Time, WifiNeighbors Seen)? busiestChannel;   // the reading with the most strong neighbours of the run: for the report
         private readonly DnsHistory dnsHistory = new();   // the resolver of this PC, asked at the pace of the Wi-Fi: for the report
         private bool dnsAsking;   // the questions of the last turn are still waited for (2 s at most each)
         private bool wifiReading;   // a reading is under way (it runs off the window's thread): not a second one on top of it
@@ -993,6 +994,7 @@ namespace PingTool
                 wifiHistory.Clear();
                 trafficHistory.Clear();
                 dnsHistory.Clear();
+                busiestChannel = null;
                 wifiTimer.Start();
                 PollWifi();
                 PollDns();
@@ -1379,7 +1381,7 @@ namespace PingTool
                     s.Stats.LossPercent, s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
                     s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures(), s.Stats.First, s.Stats.LastAt, s.LargestPacket)).ToList(),
                 Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
-                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples, Traffic: trafficHistory.Samples, Dns: dnsHistory.Samples);
+                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples, Traffic: trafficHistory.Samples, Dns: dnsHistory.Samples, Neighbors: busiestChannel);
 
             // The pings of the same moment as the figures above (a copy): the monitoring goes on behind the boxes that follow, and the
             // archive would hold pings, even a whole outage, that its report does not count.
@@ -1898,6 +1900,8 @@ namespace PingTool
                 var reading = task.IsCompletedSuccessfully ? task.Result.Wifi : new WifiReading(null);
                 if (task.IsCompletedSuccessfully) trafficHistory.Add(task.Result.Traffic.Time, task.Result.Traffic.Counters);
                 wifiHistory.Add(DateTimeOffset.Now, reading.State);
+                if (reading.Neighbors is { } heard && (busiestChannel is null || heard.SameChannelStrong >= busiestChannel.Value.Seen.SameChannelStrong))
+                    busiestChannel = (DateTimeOffset.Now, heard);
                 foreach (string text in tracker.Observe(reading)) networkEvents.Add(new NetworkEvent(DateTimeOffset.Now, text));
             }), TaskScheduler.Default);
         }

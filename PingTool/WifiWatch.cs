@@ -11,7 +11,29 @@ namespace PingTool
 
     // What one reading found. State = null: not connected to a Wi-Fi network (or no Wi-Fi on this PC). Unavailable = why nothing could be
     // read, when that is worth saying; a PC without the Wi-Fi service says nothing (that is not a fault).
-    internal sealed record WifiReading(WifiState? State, string? Unavailable = null);
+    internal sealed record WifiReading(WifiState? State, string? Unavailable = null, WifiNeighbors? Neighbors = null);
+
+    // The other access points the card hears on the channel of the one it is connected to (from the last scan of Windows). Their names are not
+    // read. Strong = a quality of 50 % or more: those share the air with this PC, and each one takes its turn.
+    internal sealed record WifiNeighbors(int FrequencyMhz, int Heard, int SameChannel, int SameChannelStrong)
+    {
+        public const int StrongAt = 50;
+        public const int CrowdedAt = 3;   // from NetworkAnalyzer: three strong neighbours on the channel make it crowded
+
+        public bool Crowded => SameChannelStrong >= CrowdedAt;
+
+        // "channel 6 (2.4 GHz)"
+        public string Channel() => FrequencyMhz switch
+        {
+            2484 => Loc.T("wf.channel", 14, Loc.T("wf.ghz24")),
+            < 2500 => Loc.T("wf.channel", (FrequencyMhz - 2407) / 5, Loc.T("wf.ghz24")),
+            < 5935 => Loc.T("wf.channel", (FrequencyMhz - 5000) / 5, "5 GHz"),
+            _ => Loc.T("wf.channel", (FrequencyMhz - 5950) / 5, "6 GHz"),
+        };
+
+        public string Describe() => SameChannel == 0 ? Loc.T("wf.neighbors.alone", Channel(), Heard)
+            : Loc.T(Crowded ? "wf.neighbors.crowded" : "wf.neighbors", Channel(), SameChannel, SameChannelStrong, Heard, StrongAt);
+    }
 
     internal static class WifiWatch
     {
@@ -44,6 +66,39 @@ namespace PingTool
             string bssid = string.Join(":", data.Slice(BssidOffset, 6).ToArray().Select(b => b.ToString("x2", System.Globalization.CultureInfo.InvariantCulture)));
             int quality = Math.Clamp(BinaryPrimitives.ReadInt32LittleEndian(data[QualityOffset..]), 0, 100);
             return new WifiState(ssid, bssid, quality);
+        }
+
+        // WLAN_BSS_LIST: its total size and the number of entries, then the WLAN_BSS_ENTRY of 360 bytes each, read by offset: the BSSID at 40,
+        // the link quality at 60, the centre frequency in kHz at 92, where its information elements start (from the entry) at 352 and their
+        // size at 356. No pointer in them: the same on 32 and 64 bits. Each entry must point at its elements inside the list, or the layout is
+        // not the one expected and nothing is said rather than a wrong count.
+        private const int BssListHeader = 8, BssEntrySize = 360, BssBssidOffset = 40, BssQualityOffset = 60, BssFrequencyOffset = 92, BssIeOffset = 352, BssIeSize = 356;
+
+        // null when the list cannot be read as one, or the access point of the connection is not in it (no frequency to compare with).
+        internal static WifiNeighbors? ParseBssList(ReadOnlySpan<byte> data, string connectedBssid)
+        {
+            if (data.Length < BssListHeader) return null;
+            long total = BinaryPrimitives.ReadUInt32LittleEndian(data);
+            long count = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
+            if (count > 1000 || total > data.Length || BssListHeader + count * BssEntrySize > total) return null;
+
+            var heard = new List<(string Bssid, int Quality, int Mhz)>();
+            for (int i = 0; i < count; i++)
+            {
+                int at = BssListHeader + i * BssEntrySize;
+                var entry = data.Slice(at, BssEntrySize);
+                long ieOffset = BinaryPrimitives.ReadUInt32LittleEndian(entry[BssIeOffset..]), ieSize = BinaryPrimitives.ReadUInt32LittleEndian(entry[BssIeSize..]);
+                if (ieOffset < BssEntrySize || at + ieOffset + ieSize > total) return null;
+                int quality = (int)BinaryPrimitives.ReadUInt32LittleEndian(entry[BssQualityOffset..]);
+                int mhz = (int)(BinaryPrimitives.ReadUInt32LittleEndian(entry[BssFrequencyOffset..]) / 1000);
+                if (quality > 100 || mhz is < 2400 or > 7200) return null;
+                heard.Add((string.Join(":", entry.Slice(BssBssidOffset, 6).ToArray().Select(b => b.ToString("x2", System.Globalization.CultureInfo.InvariantCulture))), quality, mhz));
+            }
+
+            if (heard.FirstOrDefault(h => h.Bssid == connectedBssid) is not { Bssid: not null } own) return null;
+            var others = heard.Where(h => h.Bssid != connectedBssid).ToList();
+            var same = others.Where(h => h.Mhz == own.Mhz).ToList();
+            return new WifiNeighbors(own.Mhz, others.Count, same.Count, same.Count(h => h.Quality >= WifiNeighbors.StrongAt));
         }
 
         // A name goes into a sentence between quotes: its own quotes and control characters are written as ' and ?; a network that hides its
@@ -89,7 +144,7 @@ namespace PingTool
                         {
                             var bytes = new byte[Math.Clamp(size, 0, 4096)];
                             Marshal.Copy(data, bytes, 0, bytes.Length);
-                            if (ParseConnection(bytes) is { } state) return new WifiReading(state);
+                            if (ParseConnection(bytes) is { } state) return new WifiReading(state, Neighbors: Neighbors(handle, guid, state.Bssid));
                         }
                         finally
                         {
@@ -115,11 +170,30 @@ namespace PingTool
             }
         }
 
+        // The access points of the last scan of this interface; null when Windows gives none (a neighbour is a hint, never worth a failure).
+        private static WifiNeighbors? Neighbors(IntPtr handle, Guid guid, string bssid)
+        {
+            const int AnyBssType = 3;   // dot11_BSS_type_any
+            if (Native.WlanGetNetworkBssList(handle, ref guid, IntPtr.Zero, AnyBssType, false, IntPtr.Zero, out IntPtr list) != 0) return null;
+            try
+            {
+                int total = Marshal.ReadInt32(list, 0);
+                if (total is < BssListHeader or > 4 << 20) return null;
+                var bytes = new byte[total];
+                Marshal.Copy(list, bytes, 0, total);
+                return ParseBssList(bytes, bssid);
+            }
+            finally
+            {
+                Native.WlanFreeMemory(list);
+            }
+        }
+
         // What --wifi-check shows: what PingTool reads of the Wi-Fi connection, in the form netsh gives it, so that a person can put the two side by side
         // (netsh wlan show interfaces: SSID, BSSID, Signal). The way to find out whether the offsets above are right on a real card.
         public static string Describe(WifiReading reading) =>
             reading.State is { } s
-                ? Loc.T("ui.wifi.read", s.Ssid, s.Bssid, s.Quality)
+                ? Loc.T("ui.wifi.read", s.Ssid, s.Bssid, s.Quality) + (reading.Neighbors is { } n ? "\n" + n.Describe() : "")
                 : reading.Unavailable ?? Loc.T("ui.wifi.none");
 
         internal static WifiReading Unavailable(int code) =>
@@ -146,6 +220,10 @@ namespace PingTool
             [DllImport("wlanapi.dll")]
             [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             internal static extern void WlanFreeMemory(IntPtr memory);
+
+            [DllImport("wlanapi.dll")]
+            [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            internal static extern int WlanGetNetworkBssList(IntPtr clientHandle, ref Guid interfaceGuid, IntPtr ssid, int bssType, [MarshalAs(UnmanagedType.Bool)] bool securityEnabled, IntPtr reserved, out IntPtr bssList);
         }
     }
 
