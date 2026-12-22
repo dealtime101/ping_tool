@@ -43,6 +43,7 @@ namespace PingTool
         private readonly System.Windows.Forms.Timer wifiTimer = new() { Interval = 5000 };
         private WifiTracker wifi = new();
         private readonly WifiHistory wifiHistory = new();   // of the run, like networkEvents: for the timeline and the report
+        private readonly TrafficHistory trafficHistory = new();   // read with the Wi-Fi: for the incidents and the report
         private bool wifiReading;   // a reading is under way (it runs off the window's thread): not a second one on top of it
         // Alerts also go to the webhooks of settings.json, in the background (see WebhookSender); null when none.
         private WebhookSender? webhooks;
@@ -988,6 +989,7 @@ namespace PingTool
                 lastNetwork = NetworkWatch.Snapshot(out _);
                 wifi = new WifiTracker();
                 wifiHistory.Clear();
+                trafficHistory.Clear();
                 wifiTimer.Start();
                 PollWifi();
                 incidents.Clear();
@@ -1373,7 +1375,7 @@ namespace PingTool
                     s.Stats.LossPercent, s.Stats.Min, s.Stats.Avg, s.Stats.Max, s.Stats.Jitter, s.History.ToArray(), s.Stats.Hours,
                     s.Options?.Label, s.RunLimits, s.Notice, s.Mos, s.Options?.Service, s.Route?.Figures(), s.Stats.First, s.Stats.LastAt, s.LargestPacket)).ToList(),
                 Diagnosis.For(sessions.Select(s => s.ToTarget()).ToList()),
-                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples);
+                incidents.Summary(now), incidents.Incidents.ToList(), NetworkEvents: networkEvents.ToList(), DownAfter: run.DownAfter, DegradedMos: run.DegradedMos, Wifi: wifiHistory.Samples, Traffic: trafficHistory.Samples);
 
             // The pings of the same moment as the figures above (a copy): the monitoring goes on behind the boxes that follow, and the
             // archive would hold pings, even a whole outage, that its report does not count.
@@ -1663,7 +1665,7 @@ namespace PingTool
         private void btnIncidents_Click(object? sender, EventArgs e)
         {
             var now = DateTimeOffset.Now;
-            using var dialog = new IncidentsForm(incidents.Incidents, incidents.Summary(now), now);
+            using var dialog = new IncidentsForm(incidents.Incidents, incidents.Summary(now), now, trafficHistory.Samples);
             dialog.ShowDialog(this);
         }
 
@@ -1866,12 +1868,14 @@ namespace PingTool
 
             wifiReading = true;
             var tracker = wifi;
-            Task.Run(WifiWatch.Read).ContinueWith(task => PostToWindow(() =>
+            // The counters of the card too: they are read at the moment they are timed, the Wi-Fi (netsh) can take a second.
+            Task.Run(() => (Traffic: (Time: DateTimeOffset.Now, Counters: TrafficHistory.Read()), Wifi: WifiWatch.Read())).ContinueWith(task => PostToWindow(() =>
             {
                 wifiReading = false;
                 if (!isRunning || tracker != wifi) return;
 
-                var reading = task.IsCompletedSuccessfully ? task.Result : new WifiReading(null);
+                var reading = task.IsCompletedSuccessfully ? task.Result.Wifi : new WifiReading(null);
+                if (task.IsCompletedSuccessfully) trafficHistory.Add(task.Result.Traffic.Time, task.Result.Traffic.Counters);
                 wifiHistory.Add(DateTimeOffset.Now, reading.State);
                 foreach (string text in tracker.Observe(reading)) networkEvents.Add(new NetworkEvent(DateTimeOffset.Now, text));
             }), TaskScheduler.Default);

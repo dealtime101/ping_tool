@@ -17,7 +17,8 @@ namespace PingTool
             applyColors?.Invoke();
         }
 
-        public IncidentsForm(IReadOnlyList<Incident> incidents, string summary, DateTimeOffset now)
+        // traffic: what this PC exchanged during the run, told under each incident.
+        public IncidentsForm(IReadOnlyList<Incident> incidents, string summary, DateTimeOffset now, IReadOnlyList<TrafficSample>? traffic = null)
         {
             Text = Loc.T("ui.in.title");
             ClientSize = new Size(900, 480);
@@ -159,7 +160,7 @@ namespace PingTool
             };
             details.Disposed += (_, _) => mono.Dispose();
             void ShowDetails() => details.Text = list.Items.Count == 0 ? IncidentLog.NoIncidentDetail
-                : list.SelectedItems.Count == 0 ? "" : DetailsOf((Incident)list.SelectedItems[0].Tag!);
+                : list.SelectedItems.Count == 0 ? "" : DetailsOf((Incident)list.SelectedItems[0].Tag!, traffic, now);
             list.SelectedIndexChanged += (_, _) => ShowDetails();
             if (list.Items.Count > 0) list.Items[0].Selected = true;
             // Set here as well: a selection made before the list has a window handle may not raise the event, and the route of the
@@ -247,10 +248,13 @@ namespace PingTool
             }
         }
 
-        private static string DetailsOf(Incident i)
+        private static string DetailsOf(Incident i, IReadOnlyList<TrafficSample>? traffic, DateTimeOffset now)
         {
-            // The cause whole, first: the column of the list can be too narrow for it.
-            string head = IncidentLog.DetailLine(i, CultureInfo.CurrentCulture) + "\r\n\r\n";
+            // The cause whole, first: the column of the list can be too narrow for it. Then what this PC exchanged meanwhile.
+            string head = IncidentLog.DetailLine(i, CultureInfo.CurrentCulture) + "\r\n";
+            if (traffic is not null && TrafficFigures.Over(traffic, i.Start, i.End ?? now) is { } figures)
+                head += Loc.T(figures.Busy ? "tf.incident.busy" : "tf.incident", figures.Describe(CultureInfo.CurrentCulture)) + "\r\n";
+            head += "\r\n";
 
             if (i.Kind == IncidentKind.Slowdown)
                 return head + Loc.T("ui.in.noroute.slowdown");

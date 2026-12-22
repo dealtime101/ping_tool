@@ -46,7 +46,9 @@ namespace PingTool
         // Made for a provider: only the outages that point beyond the router are listed, with their routes.
         bool ProviderView = false,
         // The readings of the Wi-Fi signal during the period (null = none kept). The report shows the curve, never the names in them.
-        IReadOnlyList<WifiSample>? Wifi = null);
+        IReadOnlyList<WifiSample>? Wifi = null,
+        // What this PC received and sent during the period (null = not read): no address and no name of a card in them.
+        IReadOnlyList<TrafficSample>? Traffic = null);
 
     // A self-contained diagnostic report: ONE html file, no script, no external resource, graphs
     // drawn as inline SVG. Meant to be sent to an ISP or an IT team who do not have PingTool.
@@ -202,6 +204,18 @@ namespace PingTool
                 h.AppendLine(c, $"<h2>{L("rp.wifi")}</h2>");
                 h.AppendLine(c, $"<p>{WifiSvg(wifi, d, end, c, Loc.T("rp.wifi") + ": " + wifi.Describe(c, T))}<br />{E(EndSentence(wifi.Describe(c, T)))}</p>");
                 h.AppendLine(c, $"<p><small>{L("rp.wifi.note", WifiWatch.WeakBelow)}</small></p>");
+            }
+
+            if (d.Traffic is not null && TrafficFigures.Over(d.Traffic, d.RunStart, end) is { } traffic)
+            {
+                h.AppendLine(c, $"<h2>{L("tf.title")}</h2>");
+                h.AppendLine(c, $"<p>{E(EndSentence(Loc.T("tf.period", traffic.Describe(c))))}</p>");
+                // The incidents during which the PC itself was busy: its own traffic may be the cause, not the line.
+                var busy = d.Incidents.Select(i => (i, f: TrafficFigures.Over(d.Traffic, i.Start, i.End ?? end))).Where(x => x.f?.Busy == true).ToList();
+                h.AppendLine(c, $"<p>{(busy.Count == 0 ? L("tf.busy.none", TrafficFigures.BusyMbps) : L("tf.busy", busy.Count, d.Incidents.Count, TrafficFigures.BusyMbps))}</p>");
+                if (busy.Count > 0)
+                    h.AppendLine("<ul>" + string.Concat(busy.Select(x => $"<li>{WhoHost(x.i.Host)}, {E(T(x.i.Start))}: {E(x.f!.Describe(c))}</li>")) + "</ul>");
+                h.AppendLine(c, $"<p><small>{L("tf.note")}</small></p>");
             }
 
             // When the cuts happen: one grid per target, a row per day, a column per hour, coloured by the share of lost pings.

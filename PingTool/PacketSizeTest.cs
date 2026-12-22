@@ -88,20 +88,24 @@ namespace PingTool
         {
             try
             {
+                if (CardTo(target) is not { } card) return null;
+                int mtu = card.GetIPProperties().GetIPv4Properties().Mtu;
+                return mtu > Smallest ? (card.Name, mtu) : null;
+            }
+            catch (Exception ex) when (ex is NetworkInformationException or PlatformNotSupportedException) { return null; }
+        }
+
+        // The card that the packets to this IPv4 address leave by; null when it cannot be told.
+        public static NetworkInterface? CardTo(IPAddress target)
+        {
+            try
+            {
                 using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
                 socket.Connect(target, 9);   // UDP: nothing is sent, the route is chosen
                 var local = ((IPEndPoint)socket.LocalEndPoint!).Address;
-                foreach (var card in NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    var properties = card.GetIPProperties();
-                    if (!properties.UnicastAddresses.Any(a => a.Address.Equals(local))) continue;
-                    int mtu = properties.GetIPv4Properties().Mtu;
-                    return mtu > Smallest ? (card.Name, mtu) : null;
-                }
+                return NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(card => card.GetIPProperties().UnicastAddresses.Any(a => a.Address.Equals(local)));
             }
-            catch (Exception ex) when (ex is SocketException or NetworkInformationException or PlatformNotSupportedException) { }
-
-            return null;
+            catch (Exception ex) when (ex is SocketException or NetworkInformationException or PlatformNotSupportedException) { return null; }
         }
 
         // The IPv4 address to test: that of the session, or the one its name also has; null when there is none.
